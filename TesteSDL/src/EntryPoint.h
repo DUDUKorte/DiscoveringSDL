@@ -14,7 +14,7 @@ inline SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 	LE_CORE_TRACE("INITIALIZING EDITOR...");
 
 	const SDL_AppResult success = app->GetEditor()->Init();
-	*appstate = app;
+	*appstate = app; 
 	app->OnStart();
 
 	LE_CORE_INFO("EDITOR INITIALIZED!");
