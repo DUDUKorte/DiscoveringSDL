@@ -1,4 +1,5 @@
 #include "Sol.h"
+#include <Utils/Log.h>
 
 Sol::Sol() : MeshLight("Sol")
 {
