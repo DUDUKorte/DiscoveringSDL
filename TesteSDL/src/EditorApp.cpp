@@ -681,7 +681,23 @@ SDL_AppResult EditorApp::UpdateAndRender()
 
 	}
 	
-	for (BaseMesh* m : m_GlobalMeshes) {
+	for (size_t i = 0; i < m_GlobalMeshes.size(); i++) {
+		BaseMesh* m = m_GlobalMeshes[i];
+		// destroy meshes marcados com should destroy
+		if (m->GetShouldDestroy()) {
+			if (m->GetType() == MeshTypes::TypeLight) {
+				std::erase(m_GlobalMeshLights, static_cast<MeshLight*>(m));
+			}
+			if (m->GetType() == MeshTypes::Type3D) {
+				SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(m)->GetGPUBuffer());
+			}
+			m_GlobalMeshes.erase(m_GlobalMeshes.begin() + i);
+			delete m;
+			if (m_CurrentMesh >= m_GlobalMeshes.size()) {
+				m_CurrentMesh = m_GlobalMeshes.size() - 1;
+			}
+		}
+
 		// Run tick SEMPRE FICA PRIMEIRO (Calcula física/lógica -> cálcula desenho -> Mostra na tela)
 		if (m_GameStarted && m->GetTickEnabled()) {
 			m->EventTick((float)deltaTime);
@@ -1653,7 +1669,8 @@ std::string EditorApp::OpenLoadProjectDialog(SDL_Window* window) {
 ///////////////////////////////////////////////////////////
 void EditorApp::EventBeginPlay()
 {
-	for (BaseMesh* m : m_GlobalMeshes) {
+	for (size_t i = 0; i < m_GlobalMeshes.size(); i++) {
+		BaseMesh* m = m_GlobalMeshes[i];
 		m->GetOutline() = false;
 		m->GetFill() = true;
 		m->BeginPlay();

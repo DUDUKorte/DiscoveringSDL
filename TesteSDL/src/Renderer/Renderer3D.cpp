@@ -86,7 +86,7 @@ vec3 EvaluateLighting(vec3 normal, vec3 worldPos) {
 
         if (isPoint > 0.5) {
             if (dist > maxDist) continue;
-            attenuation = min(1.0 / (dist * dist), 1.0);
+            attenuation = pow(1.0 - (clamp(dist / maxDist, 0.0, 1.0)), 2.0);
         }
 
         vec3 L = normalize(lightPos - worldPos);
@@ -643,6 +643,15 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 
 	// Luzes pra testar a iluminação
 	// TODO: Criar objetos de luz pra modificar na cena
+	
+	// a rotação tá estranha, mas serve por enquanto, isso vai ser descartado depois de implementar o alvy ray
+	glm::mat4 rot(1.0f);
+	rot = glm::rotate(rot, glm::radians(MainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
+	rot = glm::rotate(rot, glm::radians(MainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
+	rot = glm::inverse(rot);
+
+	glm::mat3 matrizTrans = meshTeste.GetTransformMatrix();
+	matrizTrans = glm::inverseTranspose(matrizTrans);
 
 	for (face& currentFace : meshTeste.GetFaces()) {
 		// Backface culling
@@ -666,11 +675,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 			//// aplica a câmera (ou tenta)
 			verticeTela = verticeTela - MainWindow->CameraPos;
 
-			// a rotação tá estranha, mas serve por enquanto, isso vai ser descartado depois de implementar o alvy ray
-			glm::mat4 rot(1.0f);
-			rot = glm::rotate(rot, glm::radians(MainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
-			rot = glm::rotate(rot, glm::radians(MainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
-			rot = glm::inverse(rot);
+			
 			verticeTela = rot * glm::vec4({verticeTela, 0.0f});
 
 
@@ -686,9 +691,6 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 
 			// aqui coloca a cor padrão do vértice ou o gouraudd
 			if (LightAlgorithm == LightAlgorithms::Gouraud && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
-
-				glm::mat3 matrizTrans = meshTeste.GetTransformMatrix();
-				matrizTrans = glm::inverseTranspose(matrizTrans);
 				glm::vec3 vertexNormal = meshTeste.GetVertexNormals()[i];
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
@@ -699,8 +701,6 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 				interpolateVertices = true;
 			}
 			else if (LightAlgorithm == LightAlgorithms::Phong && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
-				glm::mat3 matrizTrans = meshTeste.GetTransformMatrix();
-				matrizTrans = glm::inverseTranspose(matrizTrans);
 				glm::vec3 vertexNormal = meshTeste.GetVertexNormals()[i];
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
@@ -780,9 +780,15 @@ glm::vec3 Renderer3D::CalculateConstantLightning(glm::vec3 normal, glm::vec3 cen
 		float fatAtenuacao = 1.0f;
 		float lightDistance = glm::distance(centroide, light->GetTransform().Position);
 
+		if (lightDistance > light->GetMaxDistance() && light->GetLightType() != LightType::DirectionalLight) {
+			continue;
+		}
+
 		if (light->GetLightType() != LightType::DirectionalLight) {
 			//fatAtenuacao = glm::min(1.0f / (0.2f + (0.2f * lightDistance) + (0.2f * glm::pow(lightDistance, 2.0f))), 1.0f);
 			fatAtenuacao = glm::pow(1.0f - glm::clamp(lightDistance / light->GetMaxDistance(), 0.0f, 1.0f), 2.0f);
+			//fatAtenuacao = glm::min(1.0f / (lightDistance * lightDistance), 1.0f);
+			//attenuation = min(1.0 / (dist * dist), 1.0);
 			//if (lightDistance > light->GetMaxDistance()) { continue; }
 		}
 		glm::vec3 lightPos = light->GetTransform().Position;
@@ -796,7 +802,7 @@ glm::vec3 Renderer3D::CalculateConstantLightning(glm::vec3 normal, glm::vec3 cen
 
 		if (diffuseScalar > 0.0f) {
 			glm::vec3 specularR = glm::reflect(-lightVector, normal);
-			specularResult += glm::pow(glm::max(glm::dot(specularR, observerVector), 0.0f), specular_brightness) * lightIntensity * specular;
+			specularResult += glm::pow(glm::max(glm::dot(specularR, observerVector), 0.0f), specular_brightness) * lightIntensity * specular * fatAtenuacao;
 		}
 	}
 

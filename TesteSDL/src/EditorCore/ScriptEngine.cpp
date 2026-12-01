@@ -167,6 +167,9 @@ void ScriptEngine::InitLuaBindings()
 	m_Lua.set_function("rotate_z", [](const glm::vec3& v, float degrees) {
 		return glm::rotateZ(v, glm::radians(degrees));
 		});
+	m_Lua.set_function("rand_range", [](float minVal, float maxVal) {
+		return glm::linearRand(minVal, maxVal);
+		});
 
 	// 3. Bind do Transform
 	m_Lua.new_usertype<Transform>("Transform",
@@ -315,6 +318,40 @@ void ScriptEngine::InitLuaBindings()
 	scene.set_function("GetAll", []() {
 		return sol::as_table(EditorApp::GetMeshList());
 		});
+	// pra spawnar novas instancias
+	auto spawnMeshImpl = [](const std::string& name, const std::string& objPath, const glm::vec3& pos, const std::string& scriptPath) -> Mesh* {
+		Mesh* newMesh = new Mesh(name);
+		newMesh->GetTransform().Position = pos;
+		newMesh->GetOutline() = false;
+		newMesh->GetFill() = true;
+
+		if (!objPath.empty() && objPath != "None") {
+			newMesh->GetObj() = objPath;
+		}
+
+		// Carrega o OBJ, envia pra GPU e registra em m_GlobalMeshes
+		EditorApp::Get()->SubmitMesh(newMesh);
+
+		if (!scriptPath.empty()) {
+			if (ScriptEngine::LoadMeshScript(newMesh, scriptPath)) {
+				newMesh->GetTickEnabled() = true;
+				newMesh->GetInputEnabled() = true;
+			}
+		}
+
+		newMesh->MarkDirty();
+		newMesh->BeginPlay();
+		return newMesh;
+		};
+
+	scene.set_function("SpawnMesh", sol::overload(
+		[spawnMeshImpl](const std::string& name, const std::string& objPath, const glm::vec3& pos) {
+			return spawnMeshImpl(name, objPath, pos, "");
+		},
+		[spawnMeshImpl](const std::string& name, const std::string& objPath, const glm::vec3& pos, const std::string& scriptPath) {
+			return spawnMeshImpl(name, objPath, pos, scriptPath);
+		}
+	));
 
 	// 5. Funções globais do Editor (ex: mudar cor de fundo ou esconder cursor)
 	m_Lua.set_function("SetBGColor", [](const glm::vec3& c) { EditorApp::Get()->GetBGColor() = c; });
