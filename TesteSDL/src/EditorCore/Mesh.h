@@ -3,7 +3,7 @@
 
 struct face {
 	std::vector<int> vertices;
-	int normal;
+	glm::vec3 normal;
 };
 
 class Mesh : public BaseMesh {
@@ -19,7 +19,7 @@ public:
 
 	virtual void addVertex(glm::vec3 newVertex) override;
 	
-	void addFace(const std::vector<int>& vertexIndices, int normalIndice);
+	void addFace(const std::vector<int>& vertexIndices, glm::vec3 normal);
 	void addNormal(glm::vec3 newNormal);
 
 	inline std::vector<face>& GetFaces() { return m_Faces; }
@@ -37,7 +37,7 @@ public:
 
 private:
 	std::vector<face> m_Faces = {}; // Faces da mesh
-	std::vector<glm::vec3> m_Normals = {}; // os vetores normais das faces
+	std::vector<glm::vec3> m_Normals = {}; // os vetores normais dos vértices
 	std::vector<glm::vec3> m_VertexNormals = {}; // os vetores normais dos vértices (pra usar no gouraud)
 
 protected:

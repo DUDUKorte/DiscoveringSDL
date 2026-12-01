@@ -35,11 +35,11 @@ void Mesh::addVertex(glm::vec3 newVertex){
 	m_IsDirty = true;
 }
 
-void Mesh::addFace(const std::vector<int>& vertexIndices, int normalIndice)
+void Mesh::addFace(const std::vector<int>& vertexIndices, glm::vec3 normal)
 {
 	if (vertexIndices.empty()) { return; }
 
-	m_Faces.push_back({ vertexIndices, normalIndice });
+	m_Faces.push_back({ vertexIndices, normal });
 }
 
 void Mesh::addNormal(glm::vec3 newNormal)
