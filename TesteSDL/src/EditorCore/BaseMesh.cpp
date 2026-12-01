@@ -33,6 +33,7 @@ void BaseMesh::EventTick(float deltaTime)
 	
 	if (m_SimulatePhysics) {
 		m_Velocity.y += 0.008f * deltaTime;
+		m_Velocity.y = glm::clamp(m_Velocity.y, -100.0f, 100.0f);
 		GetTransform().Position += m_Velocity * deltaTime;
 		MarkDirty();
 		UpdateWorldVertices();

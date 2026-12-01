@@ -289,11 +289,8 @@ void EditorApp::Shutdown() const
 	ImGui_ImplSDL3_Shutdown();
 	ImGui::DestroyContext();
 
-	if (m_MusicStream) {
-		SDL_DestroyAudioStream(m_MusicStream);
-	}
-	if (m_WavBuffer) {
-		SDL_free(m_WavBuffer);
+	for (SDL_AudioStream* a : m_AudioStreams) {
+		SDL_DestroyAudioStream(a);
 	}
 	if (m_Buffer) {
 		SDL_ReleaseGPUTexture(m_WindowProperties.GPUDevice, m_Buffer);
@@ -406,9 +403,15 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 			OnDestroySelectedMesh();
 			break;
 		case SDLK_ESCAPE:
+			if (!m_GameStarted) { break; }
 			m_GameStarted = false;
 			SetHideCursor(false);
 			OnChangeMode(Selection);
+			// parar todos os áudios
+			for (SDL_AudioStream* a : m_AudioStreams) { 
+				SDL_DestroyAudioStream(a);
+				m_AudioStreams.erase(std::find(m_AudioStreams.begin(), m_AudioStreams.end(), a)); 
+			}
 			break;
 		case SDLK_F8: {
 			if (m_GameStarted && m_GameSimulate) {
@@ -1510,7 +1513,7 @@ void EditorApp::SubmitMesh(BaseMesh* newMesh)
 	}
 }
 
-void EditorApp::PlaySound(const char* filepath)
+void EditorApp::PlaySound(const char* filepath, float gain)
 {
 	SDL_AudioSpec spec;
 
@@ -1519,16 +1522,21 @@ void EditorApp::PlaySound(const char* filepath)
 		return;
 	}
 
-	m_MusicStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+	SDL_AudioStream* new_MusicStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
 
-	if (!m_MusicStream) {
+	if (!new_MusicStream) {
 		LE_CORE_ERROR("Falaha ao abrir stream de audio %s", SDL_GetError());
 		SDL_free(m_WavBuffer);
 		return;
 	}
 
-	SDL_ResumeAudioStreamDevice(m_MusicStream);
-	SDL_PutAudioStreamData(m_MusicStream, m_WavBuffer, m_WavLength);
+	SDL_ResumeAudioStreamDevice(new_MusicStream);
+	SDL_SetAudioStreamGain(new_MusicStream, gain);
+	SDL_PutAudioStreamData(new_MusicStream, m_WavBuffer, m_WavLength);
+
+	m_AudioStreams.emplace_back(new_MusicStream);
+
+	SDL_free(m_WavBuffer);
 }
 
 void EditorApp::SetHideCursor(bool hide) const

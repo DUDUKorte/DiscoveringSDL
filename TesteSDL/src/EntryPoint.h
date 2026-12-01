@@ -48,7 +48,6 @@ inline void SDL_AppQuit(void* appstate, SDL_AppResult result) {
 	const LeandroApplication* app = static_cast<LeandroApplication*>(appstate);
 	if (const EditorApp* editor = app->GetEditor()) {
 		editor->Shutdown();
-		delete editor;
 	}
 
 	if (app) {
