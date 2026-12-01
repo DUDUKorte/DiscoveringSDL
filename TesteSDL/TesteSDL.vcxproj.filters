@@ -75,7 +75,10 @@
     <ClCompile Include="src\EditorCore\ScriptEngine.cpp">
       <Filter>Arquivos de Origem</Filter>
     </ClCompile>
-    <ClCompile Include="src\Physics\CollisionEngine.cpp">
+    <ClCompile Include="src\Physics\PhysicsEngine.cpp">
+      <Filter>Arquivos de Origem</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Renderer\Camera.cpp">
       <Filter>Arquivos de Origem</Filter>
     </ClCompile>
   </ItemGroup>
@@ -155,10 +158,13 @@
     <ClInclude Include="src\EditorCore\ScriptEngine.h">
       <Filter>Arquivos de Cabeçalho</Filter>
     </ClInclude>
-    <ClInclude Include="src\Physics\CollisionEngine.h">
+    <ClInclude Include="src\Physics\BoundingBox.h">
       <Filter>Arquivos de Cabeçalho</Filter>
     </ClInclude>
-    <ClInclude Include="src\Physics\BoundingBox.h">
+    <ClInclude Include="src\Physics\PhysicsEngine.h">
+      <Filter>Arquivos de Cabeçalho</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Renderer\Camera.h">
       <Filter>Arquivos de Cabeçalho</Filter>
     </ClInclude>
   </ItemGroup>
