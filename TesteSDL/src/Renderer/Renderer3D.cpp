@@ -880,15 +880,61 @@ void Renderer3D::FindIntersections(const std::vector<std::pair<glm::vec3, glm::v
 
 void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate, Mesh* mesh)
 {
+	// é pra todas as faces serem triângulos agora
+	if (vertices.size() != 3) { return; }
+
+	glm::vec3 A = vertices[0].first;
+	glm::vec3 B = vertices[1].first;
+	glm::vec3 C = vertices[2].first;
+
+	// monta a bounding box
 	int yMin = static_cast<int>(std::ceil(minMaxY.x));
 	int yMax = static_cast<int>(std::ceil(minMaxY.y));
+	int xMin = std::ceil(std::min(std::min(A.x, B.x), C.x));
+	int xMax = std::ceil(std::max(std::max(A.x, B.x), C.x));
 
-	if (vertices.size() < 3) { return; }
+	// denominador
+	float D = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
+	if (D == 0.0f) { return; }
+	
+	// cálculo dos pesos baricêntricos para cada pixel dentro dos limites da bounding box e da tela
+	for (int y = std::max(0, yMin); y < std::min(MainWindow->Height, yMax); y++) {
+		for (int x = std::max(0, xMin); x < std::min(MainWindow->Width, xMax); x++) {
+
+			float alpha = ((B.y - C.y) * (x - C.x) + (C.x - B.x) * (y - C.y)) / D;
+			float beta = ((C.y - A.y) * (x - C.x) + (A.x - C.x) * (y - C.y)) / D;
+			float gamma = 1.0f - alpha - beta;
+
+			// se esse teste for verdade, então o pixel ta dentro do triângulo
+			if (alpha >= 0 && beta >= 0 && gamma >= 0) {
+				float currentZ = alpha * A.z + beta * B.z + gamma * C.z;
+
+				if (currentZ <= ZBuffer->at(y * MainWindow->Width + x)) {
+					if (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && mesh->GetFill()) {
+						glm::vec3 normal = alpha * vertices[0].second + beta * vertices[1].second + gamma * vertices[2].second;						
+						normal = glm::normalize(normal);
+						glm::vec3 resultColor = CalculateConstantLightning(normal, { static_cast<float>(x), static_cast<float>(y), currentZ }, mesh->GetMaterial());
+						
+						Buffer->at(y * MainWindow->Width + x) = LeandroColor(resultColor.x, resultColor.y, resultColor.z, 1.0f);
+					}
+					else {
+						float currentR = alpha * vertices[0].second.x + beta * vertices[1].second.x + gamma * vertices[2].second.x;
+						float currentG = alpha * vertices[0].second.y + beta * vertices[1].second.y + gamma * vertices[2].second.y;
+						float currentB = alpha * vertices[0].second.z + beta * vertices[1].second.z + gamma * vertices[2].second.z;
+
+						Buffer->at(y * MainWindow->Width + x) = interpolate ? LeandroColor(glm::clamp(currentR, 0.0f, 1.0f), glm::clamp(currentG, 0.0f, 1.0f), glm::clamp(currentB, 0.0f, 1.0f), 1.0f) : DrawColor;
+					}
+					ZBuffer->at(y * MainWindow->Width + x) = currentZ;
+				}
+			}
+		}
+	}
+	
 
 	//intersecoes.resize(yMax - yMin + 1); GARGALO FODIDO
 	//LE_CORE_ASSERT(intersecoes.size() == height, "Intersecoes com tamanho incorreto alocado!");
-
-	FindIntersections(vertices);
+	
+	//FindIntersections(vertices);
 
 	/*Sub Polygons adicionados às interseções (talvez não seja a melhor forma de fazer, mas é uma forma)*/
 	//for (BaseMesh* submesh : mesh->GetSubMeshes()) {
@@ -903,14 +949,16 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 	//	}
 	//	FindIntersections(sub_vertices, intersecoes, yMax - yMin + 1, minMaxY);
 	//}
-
+	
 	// Ordenar todas as interceções
+	/*
 	for (int i = yMin; i < yMax; i++) {
 		if(i < 0 || i >= MainWindow->Height) { continue; }
 		std::ranges::sort(intersecoes[i], 
 		                  [](const std::pair<glm::vec3, glm::vec3>& a, const std::pair<glm::vec3, glm::vec3>& b) { return a.first.x < b.first.x; } // lambda pra comparar os dois
 		);
 	}
+	
 
 	// Fazer o fill no poly
 	for (int y = yMin; y < yMax; y++) {
@@ -983,5 +1031,5 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 			}
 		}
 		intersecoes[y].clear();
-	}
+	}*/
 }
