@@ -1354,6 +1354,7 @@ void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 			}
 			else if ("vn" == prefix)
 			{
+				// OS VN (VERTEX NORMAL) SÃO AS NORMAIS DOS VÉRTICES, NÃO DAS FACES!!
 				// normals
 				//LE_CORE_TRACE("LOAD NORMALS");
 				glm::vec3 loadedNormal;
@@ -1383,13 +1384,12 @@ void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 
 				std::string indexGroup;
 				std::vector<int> facesVertexIndices = {};
-				int faceNormalIndice = -1;
+				glm::vec3 faceNormal = glm::vec3(0.0f);
 
 				while (sstream >> indexGroup)
 				{
 					std::vector<std::string> indices = split(indexGroup, '/');
 					facesVertexIndices.push_back(std::stoi(indices[0]) - 1);
-					faceNormalIndice = std::stoi(indices[2]) - 1;
 
 					if (1 == indices.size())
 					{
@@ -1409,11 +1409,36 @@ void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 					}
 				}
 
-				mesh->addFace(facesVertexIndices, faceNormalIndice);
-			}
-			else
-			{
-				continue;
+				// se tiver mais de 3 vértices
+				if (facesVertexIndices.size() > 3) {
+					// triangula a face em várias faces de 3 vértices
+					for (size_t i = 1; i < facesVertexIndices.size() - 1; ++i) {
+						std::vector<int> triangleIndices = { facesVertexIndices[0], facesVertexIndices[i], facesVertexIndices[i + 1] };
+
+						// calcular o normal da face
+						glm::vec3 vertexA = mesh->GetLocalVertices()[triangleIndices[0]];
+						glm::vec3 vertexB = mesh->GetLocalVertices()[triangleIndices[1]];
+						glm::vec3 vertexC = mesh->GetLocalVertices()[triangleIndices[2]];
+						faceNormal = glm::normalize(glm::cross((vertexB - vertexA), (vertexC - vertexA)));
+
+						mesh->addFace(triangleIndices, faceNormal);
+					}
+				}
+				else if (facesVertexIndices.size() == 3) {
+
+					// calcular o normal da face
+					glm::vec3 vertexA = mesh->GetLocalVertices()[facesVertexIndices[0]];
+					glm::vec3 vertexB = mesh->GetLocalVertices()[facesVertexIndices[1]];
+					glm::vec3 vertexC = mesh->GetLocalVertices()[facesVertexIndices[2]];
+
+					faceNormal = glm::normalize(glm::cross((vertexB - vertexA), (vertexC - vertexA)));
+
+					mesh->addFace(facesVertexIndices, faceNormal);
+				}
+				else
+				{
+					continue;
+				}
 			}
 		}
 	}
@@ -1428,7 +1453,7 @@ void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 		glm::vec3 vertexC = mesh->GetLocalVertices()[f.vertices[2]];
 
 		glm::vec3 faceNormal = glm::normalize(glm::cross((vertexC - vertexA), (vertexB - vertexA)));
-		faceNormal = mesh->GetNormals()[f.normal];
+		faceNormal = f.normal;
 		for (int i : f.vertices) {
 			mesh->GetVertexNormals()[i] += faceNormal;
 		}

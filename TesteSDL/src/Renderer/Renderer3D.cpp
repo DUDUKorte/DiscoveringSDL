@@ -357,7 +357,7 @@ void Renderer3D::UploadMeshToGPU(Mesh& mesh)
 		for (size_t i = 0; i < 3; i++) {
 			int vIdx = f.vertices[i];
 			glm::vec3 pos = localVertices[vIdx];
-			glm::vec3 norm = (vIdx < localVertices.size()) ? vertexNormals[vIdx] : faceNormals[f.normal];
+			glm::vec3 norm = (vIdx < localVertices.size()) ? vertexNormals[vIdx] : f.normal;
 			gpuVertices.push_back({ pos, norm });
 		}
 	}
@@ -646,7 +646,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 
 	for (face& currentFace : meshTeste.GetFaces()) {
 		// Backface culling
-		glm::vec4 meshNormal4 = { meshNormals[currentFace.normal].x, meshNormals[currentFace.normal].y, meshNormals[currentFace.normal].z, 0.0f };
+		glm::vec4 meshNormal4 = { currentFace.normal.x, currentFace.normal.y, currentFace.normal.z, 0.0f };
 		meshNormal4 = meshTeste.GetTransformMatrix() * meshNormal4;
 		glm::vec3 meshNormal = { meshNormal4.x, meshNormal4.y, meshNormal4.z };
 		meshNormal = glm::normalize(meshNormal);
