@@ -54,7 +54,7 @@ public:
 
 	void LoadObjFile(std::string path, Mesh* mesh);
 	void SubmitMesh(BaseMesh* newMesh);
-	void PlaySound(const char* filepath);
+	void PlaySound(const char* filepath, float gain = 0.5f);
 	void SetHideCursor(bool hide) const;
 
 	static bool GetIsKeyPressed(SDL_Scancode ScanCode);
@@ -136,6 +136,7 @@ private:
 	bool m_AltDuplicated = false;
 
 	// Audio
+	std::vector<SDL_AudioStream*> m_AudioStreams = {};
 	SDL_AudioStream* m_MusicStream = nullptr;
 	Uint8* m_WavBuffer = nullptr;
 	Uint32 m_WavLength = 0;

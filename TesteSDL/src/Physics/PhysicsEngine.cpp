@@ -87,7 +87,7 @@ RaycastHit PhysicsEngine::Raycast(glm::vec3 origin, glm::vec3 direction, float m
 	
 	// todar todas as meshes com colisão
 	for (BaseMesh* mesh : meshList) {
-		if ((!mesh->GetCollision() || mesh == ignoreMesh) && !ignoreCollisionEnabled){ continue; }
+		if (mesh == ignoreMesh || (!mesh->GetCollision() && !ignoreCollisionEnabled)) { continue; }
 		
 		// testa a colisão com a obb
 		BoundingBox& bb = mesh->GetBoundingBox();
@@ -205,7 +205,7 @@ CollisionHit* PhysicsEngine::CheckBBCollision(const BoundingBox& a, const Boundi
 		hitResult->normal = -hitResult->normal;
 	}
 	
-	if (!found ) {return nullptr;}
+	if (!found) { delete hitResult; return nullptr; }
 	
 	return hitResult;
 }
