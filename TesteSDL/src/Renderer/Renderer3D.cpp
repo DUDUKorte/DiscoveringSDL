@@ -895,7 +895,10 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 
 	// denominador
 	float D = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
-	if (D == 0.0f) { return; }
+	if (D >= 0.0f) { return; }
+
+	float invD = 1.0 / D;
+
 	
 	// cálculo dos pesos baricêntricos para cada pixel dentro dos limites da bounding box e da tela
 	for (int y = std::max(0, yMin); y < std::min(MainWindow->Height, yMax); y++) {
