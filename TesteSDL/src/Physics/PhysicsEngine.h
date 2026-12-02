@@ -2,6 +2,7 @@
 
 #include <Physics/BoundingBox.h>
 #include <EditorCore/BaseMesh.h>
+#include <Renderer/Camera.h>
 
 struct WindowProperties;
 
@@ -15,9 +16,9 @@ public:
 	
 	static CollisionHit* CheckBBCollision(const BoundingBox& a, const BoundingBox& b);
 
-	static void DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const WindowProperties* mainWindow, bool usePerspective);
+	static void DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const Camera* camera, bool usePerspective);
 	
-	static void DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const WindowProperties* mainWindow, bool usePerspective);
+	static void DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const Camera* camera, bool usePerspective);
 	
 	static void UpdateWorldBB(BaseMesh* mesh);
 	

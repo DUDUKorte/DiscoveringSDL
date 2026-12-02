@@ -147,7 +147,7 @@ RaycastHit PhysicsEngine::Raycast(glm::vec3 origin, glm::vec3 direction, float m
 	}
 	
 	if (drawDebug) {
-		DrawRayDebug(origin, direction, maxDist, raycastResult, &EditorApp::Get()->GetWindowProperties(), Renderer3D::UsePerspective);
+		DrawRayDebug(origin, direction, maxDist, raycastResult, EditorApp::Get()->GetCamera(), Renderer3D::UsePerspective);
 	}
 	
 	return raycastResult;
@@ -210,26 +210,26 @@ CollisionHit* PhysicsEngine::CheckBBCollision(const BoundingBox& a, const Boundi
 	return hitResult;
 }
 
-void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const WindowProperties* mainWindow, bool usePerspective)
+void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const Camera* camera, bool usePerspective)
 {
-    // Use GetForegroundDrawList() para garantir que desenhe por cima de qualquer janela/viewport
+	// Use GetForegroundDrawList() para garantir que desenhe por cima de qualquer janela/viewport
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
     ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 
-    // 1. Monta a matriz View-Projection
-    glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), mainWindow->CameraPos);
-    camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
-    camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
-    glm::mat4 viewMatrix = glm::inverse(camTransform);
+    //// 1. Monta a matriz View-Projection
+    //glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), mainWindow->CameraPos);
+    //camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
+    //camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
+    //glm::mat4 viewMatrix = glm::inverse(camTransform);
 
-    glm::mat4 projMatrix;
-    if (usePerspective) {
-       projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(mainWindow->Width) / mainWindow->Height, 0.1f, 100000.0f);
-       projMatrix[1][1] *= -1.0f;
-    } else {
-       projMatrix = glm::ortho(0.0f, static_cast<float>(mainWindow->Width), static_cast<float>(mainWindow->Height), 0.0f, 10000.0f, -10000.0f);
-    }
-    glm::mat4 viewProj = projMatrix * viewMatrix;
+    //glm::mat4 projMatrix;
+    //if (usePerspective) {
+    //   projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(mainWindow->Width) / mainWindow->Height, 0.1f, 100000.0f);
+    //   projMatrix[1][1] *= -1.0f;
+    //} else {
+    //   projMatrix = glm::ortho(0.0f, static_cast<float>(mainWindow->Width), static_cast<float>(mainWindow->Height), 0.0f, 10000.0f, -10000.0f);
+    //}
+    glm::mat4 viewProj = camera->GetViewProjectionMatrix();
 
     // Projeta coordenadas de mundo para pixels na tela
     auto WorldToScreen = [&](const glm::vec3& worldPos, ImVec2& outScreen) -> bool {
@@ -279,26 +279,28 @@ void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float ma
     }
 }
 
-void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const WindowProperties* mainWindow, bool usePerspective)
+void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const Camera* camera, bool usePerspective)
 {
 	ImDrawList* drawList = ImGui::GetBackgroundDrawList();
 	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 
-	// Monta a mesma ViewProj do seu DrawMeshGPU
-	glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), mainWindow->CameraPos);
-	camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
-	camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
-	glm::mat4 viewMatrix = glm::inverse(camTransform);
+	//// Monta a mesma ViewProj do seu DrawMeshGPU
+	//glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), mainWindow->CameraPos);
+	//camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
+	//camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
+	//glm::mat4 viewMatrix = glm::inverse(camTransform);
 
-	glm::mat4 projMatrix;
-	if (usePerspective) {
-		projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(mainWindow->Width) / mainWindow->Height, 0.1f, 100000.0f);
-		projMatrix[1][1] *= -1.0f;
-	}
-	else {
-		projMatrix = glm::ortho(0.0f, static_cast<float>(mainWindow->Width), static_cast<float>(mainWindow->Height), 0.0f, 10000.0f, -10000.0f);
-	}
-	glm::mat4 viewProj = projMatrix * viewMatrix;
+	//camera->GetViewMatrix();
+
+	//glm::mat4 projMatrix;
+	//if (usePerspective) {
+	//	projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(mainWindow->Width) / mainWindow->Height, 0.1f, 100000.0f);
+	//	projMatrix[1][1] *= -1.0f;
+	//}
+	//else {
+	//	projMatrix = glm::ortho(0.0f, static_cast<float>(mainWindow->Width), static_cast<float>(mainWindow->Height), 0.0f, 10000.0f, -10000.0f);
+	//}
+	glm::mat4 viewProj = camera->GetViewProjectionMatrix();
 
 	// Índices das 12 arestas que formam um cubo
 

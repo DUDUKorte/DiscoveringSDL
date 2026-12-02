@@ -682,7 +682,7 @@ SDL_AppResult EditorApp::UpdateAndRender()
 	// Atualiza a collisionEngine
 	PhysicsEngine::UpdateAndCheckCollision(m_GlobalMeshes);
 	if (!m_GameStarted || (m_GameSimulate && m_GameStarted)) {
-		PhysicsEngine::DrawDebugBoxes(m_GlobalMeshes, &m_WindowProperties, Renderer3D::UsePerspective);
+		PhysicsEngine::DrawDebugBoxes(m_GlobalMeshes, GetCamera(), Renderer3D::UsePerspective);
 	}
 	
 	// Roda a física

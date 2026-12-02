@@ -429,30 +429,30 @@ void Renderer3D::DrawMeshGPU(Mesh& mesh, SDL_GPUCommandBuffer* commandBuffer, SD
 	vertUbo.modelMatrix = mesh.GetTransformMatrix(); // mat4 com as transformações da mesh
 	vertUbo.normalMatrix = glm::transpose(glm::inverse(vertUbo.modelMatrix)); // conserta os normais se tiver escalonado não uniformemente
 
-	// projeção ortográfica ou perspectiva, aplica a transformação da câmera também (gambiarra)
-	glm::mat4 projMatrix;
-	glm::mat4 viewMatrix(1.0f);
-	// matriz da câmera p aplicar
-	glm::mat4 transform = glm::translate(glm::mat4(1.0f), MainWindow->CameraPos);
-	transform = glm::rotate(transform, glm::radians(MainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
-	transform = glm::rotate(transform, glm::radians(MainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
+	//// projeção ortográfica ou perspectiva, aplica a transformação da câmera também (gambiarra)
+	//glm::mat4 projMatrix;
+	//glm::mat4 viewMatrix(1.0f);
+	//// matriz da câmera p aplicar
+	//glm::mat4 transform = glm::translate(glm::mat4(1.0f), MainWindow->CameraPos);
+	//transform = glm::rotate(transform, glm::radians(MainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
+	//transform = glm::rotate(transform, glm::radians(MainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
 
-	if (Renderer3D::UsePerspective) { // aplica perpectiva (usando a criação de matriz de perspectiva)
-		projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(MainWindow->Width)/MainWindow->Height, 0.1f, 100000.0f);
-		projMatrix[1][1] *= -1.0f; // arruma o y (n sei pq tá invertido, talvez arrumar pra usar y = 0 ==> topo da tela)
-	}
-	else { // não aplica perspectiva
-		projMatrix = glm::ortho(
-			0.0f, static_cast<float>(MainWindow->Width),
-			static_cast<float>(MainWindow->Height), 0.0f,
-			10000.0f, -10000.0f
-		);
-	}
+	//if (Renderer3D::UsePerspective) { // aplica perpectiva (usando a criação de matriz de perspectiva)
+	//	projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(MainWindow->Width)/MainWindow->Height, 0.1f, 100000.0f);
+	//	projMatrix[1][1] *= -1.0f; // arruma o y (n sei pq tá invertido, talvez arrumar pra usar y = 0 ==> topo da tela)
+	//}
+	//else { // não aplica perspectiva
+	//	projMatrix = glm::ortho(
+	//		0.0f, static_cast<float>(MainWindow->Width),
+	//		static_cast<float>(MainWindow->Height), 0.0f,
+	//		10000.0f, -10000.0f
+	//	);
+	//}
 
-	viewMatrix = glm::inverse(transform);
-	vertUbo.cameraMatrix = glm::mat4(1.0f); // nem tá usando isso aqui na vdd, poderia remover
+	//viewMatrix = glm::inverse(transform);
+	//vertUbo.cameraMatrix = glm::mat4(1.0f); // nem tá usando isso aqui na vdd, poderia remover
 
-	vertUbo.viewProjMatrix = projMatrix * viewMatrix;
+	vertUbo.viewProjMatrix = MainCamera->GetViewProjectionMatrix();
 
 	// dados de material
 	MeshMaterial& mat = mesh.GetMaterial();
