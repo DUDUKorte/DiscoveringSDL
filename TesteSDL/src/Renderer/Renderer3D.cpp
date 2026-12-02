@@ -889,52 +889,127 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 	// é pra todas as faces serem triângulos agora
 	if (vertices.size() != 3) { return; }
 
-	glm::vec3 A = vertices[0].first;
-	glm::vec3 B = vertices[1].first;
-	glm::vec3 C = vertices[2].first;
+	std::pair<glm::vec3, glm::vec3> A = vertices[0];
+	std::pair<glm::vec3, glm::vec3> B = vertices[1];
+	std::pair<glm::vec3, glm::vec3> C = vertices[2];
 
-	// monta a bounding box
-	int yMin = static_cast<int>(std::ceil(minMaxY.x));
-	int yMax = static_cast<int>(std::ceil(minMaxY.y));
-	int xMin = std::ceil(std::min(std::min(A.x, B.x), C.x));
-	int xMax = std::ceil(std::max(std::max(A.x, B.x), C.x));
+	float yBC = B.first.y - C.first.y;
+	float xCB = C.first.x - B.first.x;
+	float yCA = C.first.y - A.first.y;
+	float xAC = A.first.x - C.first.x;
 
-	// denominador
-	float D = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
-	if (D >= 0.0f) { return; }
-
-	float invD = 1.0 / D;
-
+	float D = yBC * xAC + xCB * (A.first.y - C.first.y);
 	
-	// cálculo dos pesos baricêntricos para cada pixel dentro dos limites da bounding box e da tela
-	for (int y = std::max(0, yMin); y < std::min(MainWindow->Height, yMax); y++) {
-		for (int x = std::max(0, xMin); x < std::min(MainWindow->Width, xMax); x++) {
 
-			float alpha = ((B.y - C.y) * (x - C.x) + (C.x - B.x) * (y - C.y)) / D;
-			float beta = ((C.y - A.y) * (x - C.x) + (A.x - C.x) * (y - C.y)) / D;
-			float gamma = 1.0f - alpha - beta;
+	float invD = 1.0f / D;
 
-			// se esse teste for verdade, então o pixel ta dentro do triângulo
-			if (alpha >= 0 && beta >= 0 && gamma >= 0) {
-				float currentZ = alpha * A.z + beta * B.z + gamma * C.z;
+	// incrementos constantes por pixel e por linha
+	float dAlphaX = yBC * invD;
+	float dBetaX = yCA * invD;
+	float dAlphaY = xCB * invD;
+	float dBetaY = xAC * invD;
 
-				if (currentZ <= ZBuffer->at(y * MainWindow->Width + x)) {
-					if (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && mesh->GetFill()) {
-						glm::vec3 normal = alpha * vertices[0].second + beta * vertices[1].second + gamma * vertices[2].second;						
-						normal = glm::normalize(normal);
-						glm::vec3 resultColor = CalculateConstantLightning(normal, { static_cast<float>(x), static_cast<float>(y), currentZ }, mesh->GetMaterial());
-						
-						Buffer->at(y * MainWindow->Width + x) = LeandroColor(resultColor.x, resultColor.y, resultColor.z, 1.0f);
-					}
-					else {
-						float currentR = alpha * vertices[0].second.x + beta * vertices[1].second.x + gamma * vertices[2].second.x;
-						float currentG = alpha * vertices[0].second.y + beta * vertices[1].second.y + gamma * vertices[2].second.y;
-						float currentB = alpha * vertices[0].second.z + beta * vertices[1].second.z + gamma * vertices[2].second.z;
+	// ordena os vértices pelo y -> A é o mais alto, C é o mais baixo
+	if (A.first.y > B.first.y) { std::swap(A, B); }
+	if (B.first.y > C.first.y) { std::swap(B, C); }
+	if (A.first.y > B.first.y) { std::swap(A, B); }
 
-						Buffer->at(y * MainWindow->Width + x) = interpolate ? LeandroColor(glm::clamp(currentR, 0.0f, 1.0f), glm::clamp(currentG, 0.0f, 1.0f), glm::clamp(currentB, 0.0f, 1.0f), 1.0f) : DrawColor;
-					}
-					ZBuffer->at(y * MainWindow->Width + x) = currentZ;
+	float triangleHeight = C.first.y - A.first.y;
+	if (triangleHeight <= 0.0f) { return; }
+
+	int width = MainWindow->Width;
+	int height = MainWindow->Height;
+
+	int startY = std::max(0, static_cast<int>(std::ceil(A.first.y)));
+	int endY = std::min(height, static_cast<int>(std::ceil(C.first.y)));
+
+	float* zBuf = ZBuffer->data();
+	auto* colBuf = Buffer->data();
+	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && mesh->GetFill());
+
+	// usa os vértices originais para o cálcul dos pesos
+	const glm::vec3& v0 = vertices[0].first;
+	const glm::vec3& v1 = vertices[1].first;
+	const glm::vec3& v2 = vertices[2].first;
+
+	const glm::vec3& n0 = vertices[0].second;
+	const glm::vec3& n1 = vertices[1].second;
+	const glm::vec3& n2 = vertices[2].second;
+
+	// deltas baricêntricos em X e Y para Z e normais/atributos
+	float dGammaX = -dAlphaX - dBetaX;
+	float dZdx = dAlphaX * v0.z + dBetaX * v1.z + dGammaX * v2.z;
+
+	glm::vec3 dNormalX(0.0f);
+	if (isPhong) {
+		dNormalX = dAlphaX * n0 + dBetaX * n1 + dGammaX * n2;
+	}
+
+	float invTriHeight = 1.0f / triangleHeight;
+	float dxAC = (C.first.x - A.first.x) * invTriHeight;
+
+	#pragma omp parallel for schedule(dynamic, 8) if((endY - startY) >= 16)
+	for (int y = startY; y < endY; y++) {
+		float dyA = static_cast<float>(y) - A.first.y;
+		float x2 = A.first.x + dyA * dxAC;
+		float x1;
+
+		if (y < B.first.y) {
+			float segHeight = B.first.y - A.first.y;
+			x1 = (segHeight > 0.0f) ? A.first.x + dyA * ((B.first.x - A.first.x) / segHeight) : A.first.x;
+		}
+		else {
+			float segHeight = C.first.y - B.first.y;
+			x1 = (segHeight > 0.0f) ? B.first.x + (static_cast<float>(y) - B.first.y) * ((C.first.x - B.first.x) / segHeight) : B.first.x;
+		}
+		if (x1 > x2) { std::swap(x1, x2); }
+
+		int xStart = std::max(0, static_cast<int>(std::ceil(x1)));
+		int xEnd = std::min(width, static_cast<int>(std::ceil(x2)));
+		if (xStart >= xEnd) { continue; }
+
+		float dx0 = static_cast<float>(xStart) - v2.x;
+		float dy0 = static_cast<float>(y) - v2.y;
+
+		float alpha = (yBC * dx0 + xCB * dy0) * invD;
+		float beta = (yCA * dx0 + xAC * dy0) * invD;
+		float gamma = 1.0f - alpha - beta;
+
+		float currentZ = alpha * v0.z + beta * v1.z + gamma * v2.z;
+		glm::vec3 currentNormal = isPhong ? (alpha * n0 + beta * n1 + gamma * n2) : glm::vec3(0.0f);
+
+		int rowOffset = y * width;
+
+		// agr percorre todos os pixels que estao dentro do triangulo na scanline atual
+		for (int x = xStart; x < xEnd; x++) {
+			int idx = rowOffset + x;
+
+			if (currentZ <= zBuf[idx]) {
+				if (isPhong) {
+					glm::vec3 normal = glm::normalize(currentNormal);
+					glm::vec3 resultColor = CalculateConstantLightning(normal, { static_cast<float>(x), static_cast<float>(y), currentZ }, mesh->GetMaterial());
+
+					colBuf[idx] = LeandroColor(resultColor.x, resultColor.y, resultColor.z, 1.0f);
 				}
+				else if (interpolate) {
+					float currentR = alpha * n0.x + beta * n1.x + gamma * n2.x;
+					float currentG = alpha * n0.y + beta * n1.y + gamma * n2.y;
+					float currentB = alpha * n0.z + beta * n1.z + gamma * n2.z;
+
+					colBuf[idx] = LeandroColor(glm::clamp(currentR, 0.0f, 1.0f), glm::clamp(currentG, 0.0f, 1.0f), glm::clamp(currentB, 0.0f, 1.0f), 1.0f);
+				}
+				else {
+					colBuf[idx] = DrawColor;
+				}
+				zBuf[idx] = currentZ;
+			}
+
+			alpha += dAlphaX;
+			beta += dBetaX;
+			gamma += dGammaX;
+			currentZ += dZdx;
+			if (isPhong) {
+				currentNormal += dNormalX;
 			}
 		}
 	}
