@@ -234,7 +234,7 @@ void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float ma
     // Projeta coordenadas de mundo para pixels na tela
     auto WorldToScreen = [&](const glm::vec3& worldPos, ImVec2& outScreen) -> bool {
        glm::vec4 clip = viewProj * glm::vec4(worldPos, 1.0f);
-       if (usePerspective && clip.w <= 0.1f) return false; // Ponto atrás ou colado na lente da câmera
+       if (usePerspective && (clip.w <= 1e-6f || clip.z < 0.0f)) return false; // Ponto atrás ou colado na lente da câmera
        glm::vec3 ndc = glm::vec3(clip) / clip.w;
        outScreen.x = mainViewport->Pos.x + (ndc.x * 0.5f + 0.5f) * mainViewport->Size.x;
        outScreen.y = mainViewport->Pos.y + (1.0f - (ndc.y * 0.5f + 0.5f)) * mainViewport->Size.y;
@@ -314,7 +314,7 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 
 		for (int i = 0; i < 8; i++) {
 			glm::vec4 clip = viewProj * glm::vec4(bb.obbPoints[i], 1.0f);
-			if (usePerspective && clip.w <= 0.1f) {
+			if (usePerspective && (clip.w <= 1e-6f || clip.z < 0.0f)) {
 				validCorner[i] = false; // Ponto atrás da câmera
 				continue;
 			}
@@ -331,7 +331,7 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 		if (m->IsColliding()) {
 			// Projeta o centro da mesh atual na tela (Ponto Inicial da seta)
 			glm::vec4 startClip = viewProj * glm::vec4(bb.worldCenter, 1.0f);
-			if (!usePerspective || startClip.w > 0.1f) {
+			if (!usePerspective || (startClip.w > 1e-6f && startClip.z >= 0.0f)) {
 				glm::vec3 startNdc = glm::vec3(startClip) / startClip.w;
 				ImVec2 startScreen(
 					mainViewport->Pos.x + (startNdc.x * 0.5f + 0.5f) * mainViewport->Size.x,
@@ -344,7 +344,7 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 					glm::vec3 endWorld = bb.worldCenter + pushVector;
 
 					glm::vec4 endClip = viewProj * glm::vec4(endWorld, 1.0f);
-					if (usePerspective && endClip.w <= 0.1f) continue;
+					if (usePerspective && (endClip.w <= 1e-6f && endClip.z < 0.0f)) continue;
 
 					glm::vec3 endNdc = glm::vec3(endClip) / endClip.w;
 					ImVec2 endScreen(

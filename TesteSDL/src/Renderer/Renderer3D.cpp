@@ -697,7 +697,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 			}
 
 			// aqui coloca a cor padrão do vértice ou o gouraudd
-			if (LightAlgorithm == LightAlgorithms::Gouraud && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
+			if (LightAlgorithm == LightAlgorithms::Gouraud && meshTeste.GetAfectedByLights() && !Renderer3D::WireframeMode) {
 				glm::vec3 vertexNormal = meshTeste.GetVertexNormals()[i];
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
@@ -707,7 +707,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 
 				interpolateVertices = true;
 			}
-			else if (LightAlgorithm == LightAlgorithms::Phong && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
+			else if (LightAlgorithm == LightAlgorithms::Phong && meshTeste.GetAfectedByLights() && !Renderer3D::WireframeMode) {
 				glm::vec3 vertexNormal = meshTeste.GetVertexNormals()[i];
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
@@ -736,7 +736,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 		glm::vec3 centroideSRT = verticesSum / static_cast<float>(currentVertices.size());
 
 		// Calcular iluminação constante
-		if (meshTeste.GetAfectedByLights() && LightAlgorithm == LightAlgorithms::Constant && meshTeste.GetFill()) {
+		if (meshTeste.GetAfectedByLights() && LightAlgorithm == LightAlgorithms::Constant && !Renderer3D::WireframeMode) {
 			glm::vec3 resultColor;
 			resultColor = CalculateConstantLightning(meshNormal, centroide, meshTeste.GetMaterial());
 
@@ -745,11 +745,11 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 			DrawColor = LeandroColor(meshTeste.GetColor().x, meshTeste.GetColor().y, meshTeste.GetColor().z, 1.0f);
 		}
 
-		if (meshTeste.GetFill()) {
+		if (!Renderer3D::WireframeMode) {
 			FillPoly(currentVertices, minMaxFace, interpolateVertices, &meshTeste, currentVerticesSRU);
 		}
-		if (meshTeste.GetOutline()) {
-			DrawColor = LeandroColor(meshTeste.GetOutlineColor().x, meshTeste.GetOutlineColor().y, meshTeste.GetOutlineColor().z, meshTeste.GetOutlineColor().w);
+		if(Renderer3D::WireframeMode){
+			DrawColor = LeandroColor(1.0f, 1.0f, 1.0f, 1.0f);
 			Draw3DLinesWithVertices(currentVertices);
 		}
 
@@ -934,7 +934,7 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 
 	float* zBuf = ZBuffer->data();
 	auto* colBuf = Buffer->data();
-	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && mesh->GetFill());
+	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && !Renderer3D::WireframeMode);
 
 	// usa os vértices originais para o cálcul dos pesos
 	const glm::vec3& v0 = vertices[0].first;

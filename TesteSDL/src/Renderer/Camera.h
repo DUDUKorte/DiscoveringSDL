@@ -54,7 +54,7 @@ private:
 	float m_Umax, m_Vmax;
 	bool m_Perspective = true;
 
-	float m_OrthoSize = 360.0f;
+	float m_OrthoSize = 690.0f;
 
 	const WindowProperties& m_Window;
 

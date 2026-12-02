@@ -1079,10 +1079,6 @@ void EditorApp::RenderUI()
 		// PROPEIDADES GERAIS E CORES
 		if (ImGui::CollapsingHeader("General Properties", ImGuiTreeNodeFlags_DefaultOpen)) {
 			if (selectedMesh->m_Parent == nullptr) {
-				ImGui::Checkbox("Fill Poly", &selectedMesh->GetFill());
-				ImGui::SameLine();
-				ImGui::Checkbox("Use Outline", &selectedMesh->GetOutline());
-
 				if (selectedMesh->GetType() == MeshTypes::Type2D) {
 					ImGui::Checkbox("Closed Poly", &selectedMesh->IsClosed());
 					ImGui::SameLine();
