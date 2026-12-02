@@ -407,11 +407,7 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 			m_GameStarted = false;
 			SetHideCursor(false);
 			OnChangeMode(Selection);
-			// parar todos os áudios
-			for (SDL_AudioStream* a : m_AudioStreams) { 
-				SDL_DestroyAudioStream(a);
-				m_AudioStreams.erase(std::find(m_AudioStreams.begin(), m_AudioStreams.end(), a)); 
-			}
+			ResetScene();
 			break;
 		case SDLK_F8: {
 			if (m_GameStarted && m_GameSimulate) {
@@ -703,6 +699,13 @@ SDL_AppResult EditorApp::UpdateAndRender()
 		if (m_GameStarted && m->GetTickEnabled()) {
 			m->EventTick((float)deltaTime);
 		}
+	}
+
+	// Restart seguro (tava duplicando td se chamasse direto pelo lua)
+	if (m_GameShouldRestart) {
+		m_GameShouldRestart = false;
+		ResetScene();
+		EventBeginPlay(false);
 	}
 	
 	// Atualiza a collisionEngine
@@ -1000,7 +1003,7 @@ void EditorApp::RenderUI()
 	ImGui::SeparatorText("Game Options");
 	if (ImGui::Button("PLAY!") && !m_GameStarted) {
 		LE_TRACE("Thank you for playing!");
-		EventBeginPlay();
+		EventBeginPlay(true);
 	}
 	ImGui::Checkbox("Simulate", &m_GameSimulate);
 
@@ -1668,16 +1671,69 @@ std::string EditorApp::OpenLoadProjectDialog(SDL_Window* window) {
 ///////////////////////////////////////////////////////////
 //////////////////////BEGIN PLAY///////////////////////////
 ///////////////////////////////////////////////////////////
-void EditorApp::EventBeginPlay()
+void EditorApp::EventBeginPlay(bool saveCache)
 {
+	if (saveCache) {
+		m_GameCache = nlohmann::json(); //reseta ele primeiro p n misturar cm outrous caches
+		// salva um cache quando da play pra restaurar depois
+		m_GameCache["meshes"] = nlohmann::json::array();
+		for (BaseMesh* m : m_GlobalMeshes) {
+			nlohmann::json mesh = m->Serialize();
+			m_GameCache["meshes"].push_back(mesh);
+		}
+	}
+
 	for (size_t i = 0; i < m_GlobalMeshes.size(); i++) {
 		BaseMesh* m = m_GlobalMeshes[i];
+
 		m->GetOutline() = false;
 		m->GetFill() = true;
 		m->BeginPlay();
 	}
 	OnChangeMode(EEditMode::Selection);
 	m_GameStarted = true;
+}
+
+void EditorApp::RestartGame() {
+	m_GameShouldRestart = true;
+}
+
+void EditorApp::ResetScene()
+{
+	ClearScene();
+
+	for (nlohmann::json j : m_GameCache["meshes"]) {
+		if (j["Type"] == MeshTypes::Type3D) {
+			Mesh* newMesh = new Mesh("");
+			newMesh->Deserialize(j);
+			SubmitMesh(newMesh);
+		}
+		else if (j["Type"] == MeshTypes::TypeLight) {
+			MeshLight* newLight = new MeshLight("");
+			newLight->Deserialize(j);
+			SubmitMesh(newLight);
+		}
+	}
+}
+
+void EditorApp::ClearScene()
+{
+	// parar todos os áudios
+	for (SDL_AudioStream* a : m_AudioStreams) {
+		SDL_DestroyAudioStream(a);
+		m_AudioStreams.erase(std::find(m_AudioStreams.begin(), m_AudioStreams.end(), a));
+	}
+	// primeiro apaga tudo
+	for (BaseMesh* m : m_GlobalMeshes) {
+		if (m->GetType() == MeshTypes::Type3D) {
+			SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(m)->GetGPUBuffer());
+		}
+		delete m;
+	}
+	m_GlobalMeshes.clear();
+	m_GlobalMeshLights.clear();
+	m_CurrentMesh = -1;
+	m_CurrentSubMesh = -1;
 }
 
 void EditorApp::SaveProject() {
@@ -1712,6 +1768,7 @@ void EditorApp::SaveProject() {
 void EditorApp::LoadProject() {
 	std::string path = OpenLoadProjectDialog(m_WindowProperties.Window);
 	if (path.empty()) { return; }
+	ClearScene();
 	
 	std::vector<std::string> splitPath = split(path, '\\');
 	std::string projectName = splitPath[splitPath.size() - 1]; //Pega o nome do projeto (na teoria kkk)

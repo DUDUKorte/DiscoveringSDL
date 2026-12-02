@@ -56,6 +56,7 @@ public:
 	void SubmitMesh(BaseMesh* newMesh);
 	void PlaySound(const char* filepath, float gain = 0.5f);
 	void SetHideCursor(bool hide) const;
+	void RestartGame();
 
 	static bool GetIsKeyPressed(SDL_Scancode ScanCode);
 	
@@ -84,7 +85,9 @@ private:
 	static std::string OpenLoadProjectDialog(SDL_Window* window);
 
 	// Game related 
-	void EventBeginPlay();
+	void EventBeginPlay(bool saveCache);
+	void ResetScene();
+	void ClearScene();
 	void SaveProject();
 	void LoadProject();
 
@@ -119,6 +122,8 @@ private:
 	bool m_bRMB = false;
 	bool m_GameStarted = false;
 	bool m_GameSimulate = false;
+	bool m_GameShouldRestart = false;
+	nlohmann::json m_GameCache;
 
 	// Delta time
 	Uint64 new_deltaTime;

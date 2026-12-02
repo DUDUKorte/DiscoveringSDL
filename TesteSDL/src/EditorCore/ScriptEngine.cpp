@@ -321,6 +321,9 @@ void ScriptEngine::InitLuaBindings()
 	scene.set_function("GetAll", []() {
 		return sol::as_table(EditorApp::GetMeshList());
 		});
+	scene.set_function("RestartGame", []() {
+		EditorApp::Get()->RestartGame();
+		});
 	// pra spawnar novas instancias
 	auto spawnMeshImpl = [](const std::string& name, const std::string& objPath, const glm::vec3& pos, const std::string& scriptPath) -> Mesh* {
 		Mesh* newMesh = new Mesh(name);
