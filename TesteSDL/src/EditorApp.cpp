@@ -696,6 +696,7 @@ SDL_AppResult EditorApp::UpdateAndRender()
 			if (m_CurrentMesh >= m_GlobalMeshes.size()) {
 				m_CurrentMesh = m_GlobalMeshes.size() - 1;
 			}
+			continue;
 		}
 
 		// Run tick SEMPRE FICA PRIMEIRO (Calcula física/lógica -> cálcula desenho -> Mostra na tela)

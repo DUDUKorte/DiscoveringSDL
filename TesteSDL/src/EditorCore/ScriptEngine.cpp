@@ -152,6 +152,9 @@ void ScriptEngine::InitLuaBindings()
 	m_Lua.set_function("lerp_vec3", [](const glm::vec3& a, const glm::vec3& b, float t) {
 		return glm::mix(a, b, t);
 		});
+	m_Lua.set_function("lerp", [](float a, float b, float t) {
+		return a + (b - a) * t;
+		});
 	m_Lua.set_function("smoothstep", [](float edge0, float edge1, float x) {
 		return glm::smoothstep(edge0, edge1, x);
 		});
@@ -352,6 +355,10 @@ void ScriptEngine::InitLuaBindings()
 			return spawnMeshImpl(name, objPath, pos, scriptPath);
 		}
 	));
+	scene.set_function("UIBegin", [](std::string name) { ImGui::Begin(name.c_str());  });
+	scene.set_function("UIText", [](std::string text) { ImGui::Text(text.c_str());  });
+	scene.set_function("UIButton", [](std::string text) { return ImGui::Button(text.c_str());  });
+	scene.set_function("UIEnd", []() { ImGui::End();  });
 
 	// 5. Funções globais do Editor (ex: mudar cor de fundo ou esconder cursor)
 	m_Lua.set_function("SetBGColor", [](const glm::vec3& c) { EditorApp::Get()->GetBGColor() = c; });
