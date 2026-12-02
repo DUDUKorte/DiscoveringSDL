@@ -520,7 +520,7 @@ void EditorApp::ProcessMouseMotion(const SDL_Event* event)
 {
 	SDL_MouseButtonEvent e = event->button;
 	if (m_bRMB && m_Camera) {
-		glm::vec2 newRot = m_Camera->GetRot() + glm::vec2(event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
+		glm::vec2 newRot = m_Camera->GetRot() + glm::vec2(-event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
 		m_Camera->SetRot(newRot);
 		m_WindowProperties.CameraRot = m_Camera->GetRot();
 	}

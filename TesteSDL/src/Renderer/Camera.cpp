@@ -26,7 +26,7 @@ void Camera::RecalculateViewMatrix()
 	};
 
 	// B = transformação de coordenadas do mundo para espaço da câmera
-	glm::vec3 Y = { 0.0f, 1.0f, 0.0f };
+	glm::vec3 Y = { 0.0f, -1.0f, 0.0f };
 
 	// N calculado com a rotaçao da camera
 	glm::vec3 N = { 0.0f, 0.0f, 1.0f };
@@ -35,7 +35,7 @@ void Camera::RecalculateViewMatrix()
 	
 	m_N = glm::normalize(N);
 	m_V = glm::normalize(Y - glm::dot(Y, m_N) * m_N);
-	m_U = glm::normalize(glm::cross(m_V, m_N));
+	m_U = glm::normalize(glm::cross(m_N, m_V));
 
 	glm::mat4 matB = {
 		{m_U.x,  m_V.x,  m_N.x,  0.0f},

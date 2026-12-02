@@ -39,7 +39,7 @@ private:
 	glm::vec2 m_CameraRot = { 0.0f, 0.0f };       // calcular P a partir disso
 
 	glm::vec3 m_N = { 0.0f, 0.0f, 1.0f };
-	glm::vec3 m_V = { 0.0f, 1.0f, 0.0f };
+	glm::vec3 m_V = { 0.0f, -1.0f, 0.0f };
 	glm::vec3 m_U = { 1.0f, 0.0f, 0.0f };
 	
 	// mudar se ficar ruim,
