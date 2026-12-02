@@ -68,7 +68,7 @@ void Camera::RecalculateProjectionMatrix()
 		};
 	}
 	else {
-		m_Sv = (float)m_Window.Height / 2.0f;
+		m_Sv = m_OrthoSize; //(float)m_Window.Height / 2.0f;
 		m_Su = m_Sv * ((float)m_Window.Width / (float)m_Window.Height);
 
 		matD = {

@@ -500,8 +500,13 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 	else if (event->type == SDL_EVENT_MOUSE_WHEEL) {
 		SDL_MouseWheelEvent e = event->wheel;
 		if (m_bRMB) {
-			m_CameraSpeed += 0.1f * e.y;
-			m_CameraSpeed = glm::clamp(m_CameraSpeed, 0.1f, 10.0f);
+			if (Renderer3D::UsePerspective) {
+				m_CameraSpeed += 0.1f * e.y;
+				m_CameraSpeed = glm::clamp(m_CameraSpeed, 0.1f, 10.0f);
+			}
+			else {
+				m_Camera->SetOrthoSize(m_Camera->GetOrthoSize() - (10.0f * e.y));
+			}
 		}
 	}
 
