@@ -899,7 +899,7 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 	float xAC = A.first.x - C.first.x;
 
 	float D = yBC * xAC + xCB * (A.first.y - C.first.y);
-	
+	//if (D >= 0.0f) { return; }
 
 	float invD = 1.0f / D;
 
@@ -948,6 +948,7 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 	float invTriHeight = 1.0f / triangleHeight;
 	float dxAC = (C.first.x - A.first.x) * invTriHeight;
 
+	// não sei se ta funcionando
 	#pragma omp parallel for schedule(dynamic, 8) if((endY - startY) >= 16)
 	for (int y = startY; y < endY; y++) {
 		float dyA = static_cast<float>(y) - A.first.y;
