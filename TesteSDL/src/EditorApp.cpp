@@ -1,5 +1,6 @@
 #include "EditorApp.h"
 #include "Renderer/Renderer3D.h"
+#include "Renderer/Camera.h"
 #include "Utils/Log.h"
 
 #include <Physics/PhysicsEngine.h>
@@ -41,6 +42,9 @@ EditorApp::EditorApp()
 
 EditorApp::~EditorApp()
 {
+	delete m_Camera;
+	m_Camera = nullptr;
+
 	for (auto m : m_GlobalMeshes) {
 		delete m;
 	}
@@ -158,8 +162,11 @@ SDL_AppResult EditorApp::Init()
 	transferInfo.size = static_cast<size_t>(m_WindowProperties.Width) * m_WindowProperties.Height * sizeof(uint32_t);
 	m_TransferBuffer = SDL_CreateGPUTransferBuffer(m_WindowProperties.GPUDevice, &transferInfo);
 
+	// CAMERA! mudar variáveis se ficar mt ruim
+	m_Camera = new Camera(0.1f, 100000.0f, 60.0f, Renderer3D::UsePerspective, m_WindowProperties);
+
 	// Seta as variáveis do renderer
-	Renderer3D::Init(m_FrameBuffer, m_ZBuffer, &m_WindowProperties, &m_GlobalMeshLights);
+	Renderer3D::Init(m_FrameBuffer, m_ZBuffer, &m_WindowProperties, &m_GlobalMeshLights, m_Camera);
 	if (Renderer3D::RendererMode == RendererModes::Hardware) {
 		Renderer3D::InitGPU(&m_WindowProperties);
 	}
@@ -441,48 +448,24 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 
 		SDL_MouseButtonEvent e = event->button;
 		if (e.button == 1) { // LMB
-			const WindowProperties& win = m_WindowProperties;
-			
-		    // Converte da tela pro ndc (lityeralmente o reverso de transformar do mundo pra coordenada de tela)
-		    float ndcX = (2.0f * static_cast<float>(e.x) / win.Width) - 1.0f;
-		    float ndcY = 1.0f - (2.0f * static_cast<float>(e.y) / win.Height);
+			glm::vec3 rayOrigin(0.0f);
+			glm::vec3 rayDirection(0.0f, 0.0f, 1.0f);
 
-		    // TODO Reapriveitar a matriz pronta da câmera depois
-		    glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), win.CameraPos);
-		    camTransform = glm::rotate(camTransform, glm::radians(win.CameraRot.y), { 0.0f, 1.0f, 0.0f });
-		    camTransform = glm::rotate(camTransform, glm::radians(win.CameraRot.x), { 1.0f, 0.0f, 0.0f });
-		    glm::mat4 viewMatrix = glm::inverse(camTransform);
+			if (m_Camera) {
+				m_Camera->SRT_SRU(static_cast<float>(e.x), static_cast<float>(e.y), rayOrigin, rayDirection);
+			}
 
-		    glm::mat4 projMatrix = glm::perspectiveLH_ZO(
-		       glm::radians(60.0f), 
-		       static_cast<float>(win.Width) / win.Height, 
-		       0.1f, 
-		       100000.0f
-		    );
-		    projMatrix[1][1] *= -1.0f; // ajusta pq nosso y é zuado
-
-		    glm::mat4 invViewProj = glm::inverse(projMatrix * viewMatrix);
-
-		    // Projeta o ponto do mouse na pqp (Farplane)
-		    glm::vec4 clipPoint = glm::vec4(ndcX, ndcY, 1.0f, 1.0f);
-		    glm::vec4 worldFar = invViewProj * clipPoint;
-		    worldFar /= worldFar.w; // perspectiva
-
-		    // faz um raycast da posição da câmera até o mouse (por isso ele foi projetado lá na pqp)
-		    glm::vec3 rayOrigin = win.CameraPos;
-		    glm::vec3 rayDirection = glm::normalize(glm::vec3(worldFar) - rayOrigin);
-			
-		    RaycastHit hit = PhysicsEngine::Raycast(rayOrigin, rayDirection, 100000.0f, nullptr, false, true);
+			RaycastHit hit = PhysicsEngine::Raycast(rayOrigin, rayDirection, 100000.0f, nullptr, false, true);
 
 			// Seleciona a mesh
-		    if (hit.outHit) {
-		       auto it = std::ranges::find(m_GlobalMeshes, hit.other);
-		       if (it != m_GlobalMeshes.end()) {
-		          m_CurrentMesh = static_cast<int>(it - m_GlobalMeshes.begin());
-		          m_CurrentSubMesh = -1; // TODO: Precisa retrabalhar esse bglh de selecionar a mesh ou submesh, tá meio ultrapassado pro 3D, era bom só nos poligono 2D
-		       }
-		    }
-		    m_bLMB = true; // mouse tá cliando :)
+			if (hit.outHit) {
+				auto it = std::ranges::find(m_GlobalMeshes, hit.other);
+				if (it != m_GlobalMeshes.end()) {
+					m_CurrentMesh = static_cast<int>(it - m_GlobalMeshes.begin());
+					m_CurrentSubMesh = -1;
+				}
+			}
+			m_bLMB = true; // mouse tá cliando :)
 		}
 		else if (e.button == 3) { // RMB
 			if (!m_GameStarted) {
@@ -536,9 +519,10 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 void EditorApp::ProcessMouseMotion(const SDL_Event* event)
 {
 	SDL_MouseButtonEvent e = event->button;
-	if (m_bRMB) {
-		m_WindowProperties.CameraRot += glm::vec2({-event->motion.yrel * 0.1f, event->motion.xrel * 0.1f});
-		m_WindowProperties.CameraRot.x = glm::clamp(m_WindowProperties.CameraRot.x, -90.0f, 90.0f);
+	if (m_bRMB && m_Camera) {
+		glm::vec2 newRot = m_Camera->GetRot() + glm::vec2(event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
+		m_Camera->SetRot(newRot);
+		m_WindowProperties.CameraRot = m_Camera->GetRot();
 	}
 
 	// Aqui é quando tá segurando o botão esquerdo do mouse
@@ -562,19 +546,17 @@ SDL_AppResult EditorApp::UpdateAndRender()
 	new_deltaTime = SDL_GetPerformanceCounter();
 	deltaTime = (double)((new_deltaTime - old_deltaTime) * 1000 / (double)SDL_GetPerformanceFrequency());
 
-	// movimento de câmera (gambiarra, isso deve não existir no futuro)
-	if (m_bRMB) {
-		glm::vec3 addMovement = {0.0f, 0.0f, 0.0f};
-		addMovement.x += m_CameraSpeed * (float)deltaTime * (GetIsKeyPressed(SDL_SCANCODE_D) - GetIsKeyPressed(SDL_SCANCODE_A));
-		addMovement.z += m_CameraSpeed * (float)deltaTime * (GetIsKeyPressed(SDL_SCANCODE_W) - GetIsKeyPressed(SDL_SCANCODE_S));
-		addMovement.y += m_CameraSpeed * (float)deltaTime * (GetIsKeyPressed(SDL_SCANCODE_Q) - GetIsKeyPressed(SDL_SCANCODE_E));
+	// movimento de câmera (gambiarra esquilística removida)
+	if (m_bRMB && m_Camera) {
+		float speed = m_CameraSpeed * static_cast<float>(deltaTime);
+		glm::vec3 moveDir(0.0f);
 
-		glm::vec3 moveDir = { addMovement.x, 0.0f, addMovement.z };
-		moveDir = glm::rotateX(moveDir, glm::radians(m_WindowProperties.CameraRot.x));
-		moveDir = glm::rotateY(moveDir, glm::radians(m_WindowProperties.CameraRot.y));
+		moveDir += m_Camera->Get_U() * static_cast<float>(GetIsKeyPressed(SDL_SCANCODE_D) - GetIsKeyPressed(SDL_SCANCODE_A));
+		moveDir += m_Camera->Get_N() * static_cast<float>(GetIsKeyPressed(SDL_SCANCODE_W) - GetIsKeyPressed(SDL_SCANCODE_S));
+		moveDir.y += static_cast<float>(GetIsKeyPressed(SDL_SCANCODE_Q) - GetIsKeyPressed(SDL_SCANCODE_E));
 
-		m_WindowProperties.CameraPos += moveDir;
-		m_WindowProperties.CameraPos.y += addMovement.y;
+		m_Camera->SetPos(m_Camera->GetPos() + moveDir * speed);
+		m_WindowProperties.CameraPos = m_Camera->GetPos();
 	}
 
 	/* IMGUI */
@@ -593,28 +575,17 @@ SDL_AppResult EditorApp::UpdateAndRender()
 
 	// Desenhar o gizmo aqui
 	BaseMesh* activeMesh = GetActiveMesh();
-	if (activeMesh && activeMesh->GetType() != MeshTypes::Type2D && !(m_GameStarted || m_CurrentMode == EEditMode::Navigation || m_CurrentMode == EEditMode::Selection)) {
-		ImGuizmo::SetOrthographic(!Renderer3D::UsePerspective);
+	if (activeMesh && m_Camera && activeMesh->GetType() != MeshTypes::Type2D && !(m_GameStarted || m_CurrentMode == EEditMode::Navigation || m_CurrentMode == EEditMode::Selection)) {
+		ImGuizmo::SetOrthographic(!m_Camera->IsPerspective());
 
 		ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
 
 		ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 		ImGuizmo::SetRect(mainViewport->Pos.x, mainViewport->Pos.y, mainViewport->Size.x, mainViewport->Size.y);
 
-		// NÃO DEVE CALCUALR ISSO TODO FRAME (TEMPORÁRIO) TODO 
-		glm::mat4 cameraTransform = glm::translate(glm::mat4(1.0f), m_WindowProperties.CameraPos);
-		cameraTransform = glm::rotate(cameraTransform, glm::radians(m_WindowProperties.CameraRot.y), { 0.0f, 1.0f, 0.0f });
-		cameraTransform = glm::rotate(cameraTransform, glm::radians(m_WindowProperties.CameraRot.x), { 1.0f, 0.0f, 0.0f });
-		glm::mat4 viewMatrix = glm::inverse(cameraTransform);
-
-		glm::mat4 projMatrix;
-		if (Renderer3D::UsePerspective) {
-			projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), (float)m_WindowProperties.Width / m_WindowProperties.Height, 0.1f, 100000.0f);
-			projMatrix[1][1] *= -1.0f;
-		}
-		else {
-			projMatrix = glm::ortho(0.0f, (float)m_WindowProperties.Width, (float)m_WindowProperties.Height, 0.0f, 10000.0f, -10000.0f);
-		}
+		// DESGAMBIARRADO: aogra pega matrizes do alvy ray em vez de calcular tudo sempre 
+		const glm::mat4& viewMatrix = m_Camera->GetViewMatrix();
+		const glm::mat4& projMatrix = m_Camera->GetProjectionMatrix();
 
 		ImGuizmo::OPERATION op = ImGuizmo::TRANSLATE;
 		if (m_CurrentMode == EEditMode::RotatePoly) { op = ImGuizmo::ROTATE; }
@@ -1026,7 +997,7 @@ void EditorApp::RenderUI()
 		Renderer3D::RendererMode = static_cast<RendererModes>(currentRenderer);
 		if (Renderer3D::RendererMode == RendererModes::Software) {
 			SDL_ReleaseGPUGraphicsPipeline(m_WindowProperties.GPUDevice, Renderer3D::DefaultPipeline);
-			Renderer3D::Init(m_FrameBuffer, m_ZBuffer, &m_WindowProperties, &m_GlobalMeshLights);
+			Renderer3D::Init(m_FrameBuffer, m_ZBuffer, &m_WindowProperties, &m_GlobalMeshLights, m_Camera);
 		}
 		else {
 			Renderer3D::InitGPU(&m_WindowProperties);
@@ -1036,7 +1007,11 @@ void EditorApp::RenderUI()
 #endif
 
 	ImGui::Checkbox("Wireframe Mode", &Renderer3D::WireframeMode);
-	ImGui::Checkbox("Perspective", &Renderer3D::UsePerspective);
+	if (ImGui::Checkbox("Perspective", &Renderer3D::UsePerspective)) {
+		if (m_Camera) {
+			m_Camera->SetPerspective(Renderer3D::UsePerspective);
+		}
+	}
 	
 	if (ImGui::Button("Save Project")) {
 		//OpenSaveProjectDialog(m_WindowProperties.Window);

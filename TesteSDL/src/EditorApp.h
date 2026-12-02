@@ -33,6 +33,8 @@ typedef struct WindowProperties {
 	glm::vec2 CameraRot = { 0.0f, 0.0f };
 } WindowProperties;
 
+class Camera;
+
 class EditorApp {
 public:
 	EditorApp();
@@ -47,6 +49,7 @@ public:
 	inline int GetHeight() const { return m_WindowProperties.Height; }
 	inline bool GetGameStarted() const { return m_GameStarted; }
 	inline WindowProperties& GetWindowProperties() { return m_WindowProperties; }
+	inline Camera* GetCamera() const { return m_Camera; }
 	
 	inline static glm::vec3& GetBGColor() { return m_BgColor; }
 	inline static EditorApp* Get() { return m_Instance; }
@@ -99,6 +102,7 @@ private:
 	//SDL_Renderer* m_Renderer = nullptr;
 
 	WindowProperties m_WindowProperties;
+	Camera* m_Camera = nullptr;
 	
 	SDL_GPUTransferBuffer* m_TransferBuffer = nullptr;
 	SDL_GPUTexture* m_Buffer = nullptr;

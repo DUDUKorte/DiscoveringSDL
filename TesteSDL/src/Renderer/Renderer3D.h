@@ -3,6 +3,7 @@
 #include <vector>
 #include "EditorCore/Mesh.h"
 #include "EditorApp.h"
+#include "Camera.h"
 
 // descomente essa linha apenas se for usar o novo renderer por hardware
 // (precisa ter o SDK do vulkan devidamente instalado)
@@ -10,7 +11,7 @@
 // se for buildar release com suporte a vulkan precisa (logicamente) buildar num pc com o vulkan SDK instalado e USE_HARDWARE_RENDERER definido
 // mas também precisa colocar o shaderc_shared.lib ou shaderc_shared.dll (só testei com o .dll) na pasta da build
 // (ou pedir pro usuário instalar o vulkanSDK skdfjdklsfjldks)
-#define USE_HARDWARE_RENDERER
+//#define USE_HARDWARE_RENDERER
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
 #define MAX_LIGHTS 16
@@ -71,7 +72,7 @@ public:
 
 	static void DrawMeshGPU(Mesh& mesh, SDL_GPUCommandBuffer* commandBuffer, SDL_GPURenderPass* renderPass);
 	
-	static void Init(std::vector<uint32_t>* buffer, std::vector<float>* zbuffer, WindowProperties* window, std::vector<MeshLight*>* lights);
+	static void Init(std::vector<uint32_t>* buffer, std::vector<float>* zbuffer, WindowProperties* window, std::vector<MeshLight*>* lights, Camera* camera);
 
 	static void UpdateResize();
 
@@ -92,12 +93,13 @@ public:
 	// Mas a ideia é usar compute shading, cada núcleo da GPU cuida de 1 linha do fillpoly em simultâneo
 	// então vai ficar rápido p krll, como toda GPU, até as mais básicas tem mais de 720 núcleos pra rodar isso
 	// vai ser bem rápido, o tempo de 1 calcular termina o fill inteiro dql poly
-	static void FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate = false, Mesh* mesh = nullptr);
+	static void FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate = false, Mesh* mesh = nullptr, const std::vector<glm::vec3>& verticesSRU = {});
 
 	static std::vector<uint32_t>* Buffer;
 	static std::vector<float>* ZBuffer;
 	static std::vector<MeshLight*>* SceneLights;
 	static WindowProperties* MainWindow;
+	static Camera* MainCamera;
 	static uint32_t DrawColor;
 	static std::vector<std::vector<std::pair<glm::vec3, glm::vec3>>> intersecoes;
 	static glm::vec3 AmbientLight;

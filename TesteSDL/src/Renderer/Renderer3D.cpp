@@ -17,6 +17,7 @@ glm::vec3 Renderer3D::AmbientLight = { 0.2f, 0.2f, 0.2f };
 LightAlgorithms Renderer3D::LightAlgorithm = Constant;
 
 WindowProperties* Renderer3D::MainWindow = nullptr;
+Camera* Renderer3D::MainCamera = nullptr;
 uint32_t Renderer3D::DrawColor = LeandroColor(0.8f, 0.8f, 0.2f, 1.0f);
 std::vector<std::vector<std::pair<glm::vec3, glm::vec3>>> Renderer3D::intersecoes(0);
 
@@ -511,12 +512,13 @@ void Renderer3D::DrawMeshGPU(Mesh& mesh, SDL_GPUCommandBuffer* commandBuffer, SD
 	}
 }
 
-void Renderer3D::Init(std::vector<uint32_t>* buffer, std::vector<float>* zbuffer, WindowProperties* window, std::vector<MeshLight*>* lights)
+void Renderer3D::Init(std::vector<uint32_t>* buffer, std::vector<float>* zbuffer, WindowProperties* window, std::vector<MeshLight*>* lights, Camera* camera)
 {
 	Buffer = buffer;
 	ZBuffer = zbuffer;
 	SceneLights = lights;
 	MainWindow = window;
+	MainCamera = camera;
 	Renderer3D::intersecoes = std::vector<std::vector<std::pair<glm::vec3, glm::vec3>>>(MainWindow->Height);
 }
 
@@ -532,6 +534,9 @@ void Renderer3D::UpdateResize() {
 	// aí crasha td pq o intersecoes teria q ser reatualizado quando troca de renderere e etc... mt chato, só 
 	// deixa atualizar tudo logo de uma vez q n faz mal p ngm... (menos p consumo de ram adlskfhjhksjdfhlakjs)
 	Renderer3D::intersecoes = std::vector<std::vector<std::pair<glm::vec3, glm::vec3>>>(MainWindow->Height);
+
+	// AAAAAAAAAAAA!!!!! AAA!! JESUS
+	if (MainCamera) MainCamera->OnResize();
 
 	// OBLITERA O ZBUFFER DA FACE DA TERRA kjahshdkjasdghfjkswdrhfajklshlfgkashjklfhs djklfhasdlk
 	SDL_ReleaseGPUTexture(MainWindow->GPUDevice, DepthTexture);
@@ -591,7 +596,7 @@ void Renderer3D::DrawLine(glm::vec3 source, glm::vec3 target)
 		int py = static_cast<int>(std::lround(new_y));
 
 		if (px >= 0 && px < width && py >= 0 && py < height) {
-			if (currentZ+2000.0f < ZBuffer->at(py * MainWindow->Width + px)) {
+			if (currentZ - 0.0005f <= ZBuffer->at(py * MainWindow->Width + px)) { // um numero
 				Buffer->at(py * MainWindow->Width + px) = DrawColor;
 				ZBuffer->at(py * MainWindow->Width + px) = currentZ;
 			}
@@ -632,6 +637,7 @@ void Renderer3D::Draw3DLinesWithVertices(const std::vector<std::pair<glm::vec3, 
 
 void Renderer3D::DrawMesh(Mesh& meshTeste)
 {
+	if (!MainCamera) return;
 	if (Renderer3D::RendererMode == RendererModes::Hardware) { return; }
 
 	std::vector<glm::vec3>& allVertices = meshTeste.GetVertices();
@@ -639,55 +645,56 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 	std::vector<glm::vec3>& meshNormals = meshTeste.GetNormals();
 	std::vector<glm::vec3> verticesNormals = {};
 	std::vector<std::pair<glm::vec3, glm::vec3>> currentVertices = {}; // ==> {vertice(x,y,z) ; cor(r,g,b)}
-	glm::vec2 minMaxFace = { 10000, -1 };
+	glm::vec2 minMaxFace = { 10000.0f, -1.0f };
 
 	// Luzes pra testar a iluminação
 	// TODO: Criar objetos de luz pra modificar na cena
-	
-	// a rotação tá estranha, mas serve por enquanto, isso vai ser descartado depois de implementar o alvy ray
-	glm::mat4 rot(1.0f);
-	rot = glm::rotate(rot, glm::radians(MainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
-	rot = glm::rotate(rot, glm::radians(MainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
-	rot = glm::inverse(rot);
 
 	glm::mat3 matrizTrans = meshTeste.GetTransformMatrix();
 	matrizTrans = glm::inverseTranspose(matrizTrans);
 
 	for (face& currentFace : meshTeste.GetFaces()) {
-		// Backface culling
-		glm::vec4 meshNormal4 = { currentFace.normal.x, currentFace.normal.y, currentFace.normal.z, 0.0f };
-		meshNormal4 = meshTeste.GetTransformMatrix() * meshNormal4;
-		glm::vec3 meshNormal = { meshNormal4.x, meshNormal4.y, meshNormal4.z };
-		meshNormal = glm::normalize(meshNormal);
+		if (currentFace.vertices.empty()) { continue; }
 
-		if (glm::dot(meshNormal, { 0.0f, 0.0f, 1.0f }) >= 0) {
+		// normal da face SRU
+		glm::vec3 meshNormal = glm::normalize(matrizTrans * currentFace.normal);
+
+		// centroide da face SRU
+		glm::vec3 centroide(0.0f);
+		for (int v : currentFace.vertices) {
+			centroide += allVertices[v];
+		}
+		centroide /= (float)currentFace.vertices.size();
+
+		// Backface culling
+		glm::vec3 viewDir;
+		if (MainCamera->IsPerspective()) {
+			viewDir = glm::normalize(centroide - MainCamera->GetPos());
+		} else {
+			viewDir = MainCamera->Get_N();
+		}
+
+		if (glm::dot(meshNormal, viewDir) >= 0.0f) {
 			continue;
 		}
 
 		bool interpolateVertices = false;
+		bool faceVisible = true;
 		minMaxFace = { 10000.0f, -1.0f };
 		currentVertices.clear();
 		glm::vec3 verticesSum = { 0.0f, 0.0f, 0.0f };
+		std::vector<glm::vec3> currentVerticesSRU;
 
 		for (int i : currentFace.vertices) {
-			glm::vec3 verticeTela = allVertices[i];
+			glm::vec3 verticeSRU = allVertices[i];
+			currentVerticesSRU.push_back(verticeSRU);
+			glm::vec3 verticeSRT;
 
-			//// aplica a câmera (ou tenta)
-			verticeTela = verticeTela - MainWindow->CameraPos;
-
-			
-			verticeTela = rot * glm::vec4({verticeTela, 0.0f});
-
-
-			if (Renderer3D::UsePerspective) {
-				glm::vec3 vertMundo = verticeTela;
-				float zc = glm::max(vertMundo.z, 100.0f);
-
-				verticeTela.x = ((vertMundo.x - MainWindow->Width * 0.5f) / zc) * 800.0f + (MainWindow->Width * 0.5f);
-				verticeTela.y = ((vertMundo.y - MainWindow->Height * 0.5f) / zc) * 800.0f + (MainWindow->Height * 0.5f);
-				verticeTela.z = -(1.0f / zc);
+			// ALVY RAY!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+			if (!MainCamera->SRU_SRT(verticeSRU, verticeSRT)) {
+				faceVisible = false;
+				break;
 			}
-
 
 			// aqui coloca a cor padrão do vértice ou o gouraudd
 			if (LightAlgorithm == LightAlgorithms::Gouraud && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
@@ -695,8 +702,8 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
 
-				glm::vec3 resultColor = CalculateConstantLightning(vertexNormal, verticeTela, meshTeste.GetMaterial());
-				currentVertices.push_back({ verticeTela, resultColor});
+				glm::vec3 resultColor = CalculateConstantLightning(vertexNormal, verticeSRU, meshTeste.GetMaterial());
+				currentVertices.push_back({ verticeSRT, resultColor});
 
 				interpolateVertices = true;
 			}
@@ -705,32 +712,28 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
 
-				verticesNormals.push_back(vertexNormal);
-
-				//glm::vec3 resultColor = CalculateConstantLightning(vertexNormal, allVertices[i], meshTeste.GetMaterial());
-				currentVertices.push_back({ verticeTela, vertexNormal });
-
+				currentVertices.push_back({ verticeSRT, vertexNormal });
 				interpolateVertices = true;
 			}
 			else {
-				currentVertices.push_back({ verticeTela,{meshTeste.GetColor().x, meshTeste.GetColor().y, meshTeste.GetColor().z}});
+				currentVertices.push_back({ verticeSRT,{meshTeste.GetColor().x, meshTeste.GetColor().y, meshTeste.GetColor().z}});
 			}
 
-			verticesSum += verticeTela;
+			verticesSum += verticeSRT;
 
-			if (verticeTela.y > minMaxFace.y) {
-				minMaxFace.y = verticeTela.y;
+			if (verticeSRT.y > minMaxFace.y) {
+				minMaxFace.y = verticeSRT.y;
 			}
-			if (verticeTela.y < minMaxFace.x) {
-				minMaxFace.x = verticeTela.y;
+			if (verticeSRT.y < minMaxFace.x) {
+				minMaxFace.x = verticeSRT.y;
 			}
 		}
 
-		glm::vec3 centroide = verticesSum / static_cast<float>(currentVertices.size());
-
-		if (centroide.x < 0 || centroide.y < 0 || centroide.x > MainWindow->Width || centroide.y > MainWindow->Height) {
+		if (!faceVisible || currentVertices.empty()) {
 			continue;
 		}
+
+		glm::vec3 centroideSRT = verticesSum / static_cast<float>(currentVertices.size());
 
 		// Calcular iluminação constante
 		if (meshTeste.GetAfectedByLights() && LightAlgorithm == LightAlgorithms::Constant && meshTeste.GetFill()) {
@@ -743,7 +746,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 		}
 
 		if (meshTeste.GetFill()) {
-			FillPoly(currentVertices, minMaxFace, interpolateVertices, &meshTeste);
+			FillPoly(currentVertices, minMaxFace, interpolateVertices, &meshTeste, currentVerticesSRU);
 		}
 		if (meshTeste.GetOutline()) {
 			DrawColor = LeandroColor(meshTeste.GetOutlineColor().x, meshTeste.GetOutlineColor().y, meshTeste.GetOutlineColor().z, meshTeste.GetOutlineColor().w);
@@ -771,6 +774,12 @@ glm::vec3 Renderer3D::CalculateConstantLightning(glm::vec3 normal, glm::vec3 cen
 
 	// se o culling funcionar com >= 0 aqui deve ser z = -1, se não z = 1
 	glm::vec3 observerVector = { 0.0f, 0.0f, -1.0f };
+	if (MainCamera->IsPerspective()) {
+		observerVector = glm::normalize(MainCamera->GetPos() - centroide);
+	}
+	else {
+		observerVector = -MainCamera->Get_N();
+	}
 
 	glm::vec3 ambientResult = AmbientLight * ambientReflection * baseColor;
 	glm::vec3 diffuseResult = { 0.0f, 0.0f, 0.0f };
@@ -884,7 +893,7 @@ void Renderer3D::FindIntersections(const std::vector<std::pair<glm::vec3, glm::v
 	}
 }
 
-void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate, Mesh* mesh)
+void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate, Mesh* mesh, const std::vector<glm::vec3>& verticesSRU)
 {
 	// é pra todas as faces serem triângulos agora
 	if (vertices.size() != 3) { return; }
@@ -987,8 +996,10 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 
 			if (currentZ <= zBuf[idx]) {
 				if (isPhong) {
+					// vibe alterada pq o phong usa coordenadas de tela e eu mexi nelas com o alvy ray
 					glm::vec3 normal = glm::normalize(currentNormal);
-					glm::vec3 resultColor = CalculateConstantLightning(normal, { static_cast<float>(x), static_cast<float>(y), currentZ }, mesh->GetMaterial());
+					glm::vec3 worldPos = alpha * verticesSRU[0] + beta * verticesSRU[1] + gamma * verticesSRU[2];
+					glm::vec3 resultColor = CalculateConstantLightning(normal, worldPos, mesh->GetMaterial());
 
 					colBuf[idx] = LeandroColor(resultColor.x, resultColor.y, resultColor.z, 1.0f);
 				}
