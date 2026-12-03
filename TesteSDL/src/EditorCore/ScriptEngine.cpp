@@ -18,25 +18,26 @@ void ScriptEngine::Shutdown() {
 }
 
 bool ScriptEngine::LoadMeshScript(BaseMesh* mesh, const std::string& filepath) {
-	if (filepath.empty()) return false;
+	std::string relPath = EditorApp::ToRelativeAssetPath(filepath);
 
+	if (relPath.empty()) return false;
 
 	// Cria um ambiente isolado para essa mesh que herda as funções globais (vec3, math, etc.)
 	sol::environment env(m_Lua, sol::create, m_Lua.globals());
 	
 	// Atribui as variáveis primeiro pra n...
 	mesh->GetLuaEnv() = env;
-	mesh->GetScriptPath() = filepath;
+	mesh->GetScriptPath() = relPath;
 
 	// Compila e carrega o arquivo .lua de forma segura // aka: n vai crashar
-	auto result = m_Lua.safe_script_file(filepath, env, sol::script_pass_on_error);
+	auto result = m_Lua.safe_script_file(relPath, env, sol::script_pass_on_error);
 	if (!result.valid()) {
 		sol::error err = result;
-		LE_CORE_ERROR(std::string("Erro ao compilar Lua (") + filepath + "): " + err.what());
+		LE_CORE_ERROR(std::string("Erro ao compilar Lua (") + relPath + "): " + err.what());
 		return false;
 	}
 
-	LE_CORE_INFO("Script Lua compilado com sucesso: " + filepath);
+	LE_CORE_INFO("Script Lua compilado com sucesso: " + relPath);
 	return true;
 }
 

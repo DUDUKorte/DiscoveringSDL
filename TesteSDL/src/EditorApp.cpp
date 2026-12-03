@@ -1314,6 +1314,10 @@ void EditorApp::OnDestroySelectedMesh()
 
 void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 {
+	path = ToRelativeAssetPath(path);
+	if (path.empty()) {
+		return;
+	}
 	// CARREGANDO UM ARQUIVO OBJ
 	std::ifstream file;
 
@@ -1565,7 +1569,7 @@ std::string EditorApp::OpenObjFileDialog(SDL_Window* window) // https://winprog.
 
 	if (GetOpenFileNameA(&ofn) == TRUE)
 	{
-		return std::string(ofn.lpstrFile);
+		return ToRelativeAssetPath(ofn.lpstrFile);
 	}
 #endif
 	return ""; // se cancelar
@@ -1589,7 +1593,7 @@ std::string EditorApp::OpenLuaFileDialog(SDL_Window* window) // https://winprog.
 
 	if (GetOpenFileNameA(&ofn) == TRUE)
 	{
-		return std::string(ofn.lpstrFile);
+		return ToRelativeAssetPath(ofn.lpstrFile);
 	}
 #endif
 	return ""; // se cancelar
@@ -1642,6 +1646,50 @@ std::string EditorApp::OpenLoadProjectDialog(SDL_Window* window) {
 	}
 #endif
 	return ""; // se cancelar
+}
+
+std::string EditorApp::ToRelativeAssetPath(const std::string& rawPath)
+{
+	if (rawPath.empty() || rawPath == "None") return "";
+
+	std::error_code ec;
+	std::filesystem::path cwd = std::filesystem::current_path(ec);
+	std::filesystem::path assetsDir = std::filesystem::weakly_canonical(cwd / "Assets", ec);
+	std::filesystem::path targetPath = std::filesystem::weakly_canonical(rawPath, ec);
+
+	if (!ec) {
+		std::filesystem::path rel = std::filesystem::relative(targetPath, assetsDir, ec);
+		if (!ec && !rel.empty() && rel != "." && *rel.begin() != "..") {
+			return "./Assets/" + rel.generic_string();
+		}
+	}
+
+	std::string normalized = rawPath;
+	std::replace(normalized.begin(), normalized.end(), '\\', '/');
+
+	std::string lower = normalized;
+	for (char& c : lower) {
+		if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+	}
+
+	size_t pos = lower.rfind("/assets/");
+	std::string subPath;
+	if (pos != std::string::npos) {
+		subPath = normalized.substr(pos + 8);
+	}
+	else if (lower.rfind("assets/", 0) == 0) {
+		subPath = normalized.substr(7);
+	}
+
+	if (!subPath.empty() && subPath.find("..") == std::string::npos) {
+		std::string candidate = "./Assets/" + subPath;
+		if (std::filesystem::exists(candidate, ec)) {
+			return candidate;
+		}
+	}
+
+	LE_CORE_ERROR("Arquivo recusado (precisa estar dentro de ./Assets): " + rawPath + " | CWD atual: " + cwd.string());
+	return "";
 }
 
 ///////////////////////////////////////////////////////////

@@ -154,18 +154,10 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>$(SolutionDir)x64/Release/;$(VULKAN_SDK)/Lib/;</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(SolutionDir)bin\$(Platform)\$(Configuration)\;$(VULKAN_SDK)/Lib/;</AdditionalLibraryDirectories>
       <AdditionalDependencies>$(CoreLibraryDependencies);%(AdditionalDependencies);TesteSDL.lib;Lua.lib;</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemGroup>
-    <ClCompile Include="src\Cactus.cpp" />
-    <ClCompile Include="src\CactusSpawner.cpp" />
-    <ClCompile Include="src\Main.cpp" />
-    <ClCompile Include="src\PointLight.cpp" />
-    <ClCompile Include="src\Sol.cpp" />
-    <ClCompile Include="src\TRex.cpp" />
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lua\Lua.vcxproj">
       <Project>{d5346726-f246-49ff-98b3-163b61b4dd51}</Project>
@@ -178,11 +170,7 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\Cactus.h" />
-    <ClInclude Include="src\CactusSpawner.h" />
-    <ClInclude Include="src\PointLight.h" />
-    <ClInclude Include="src\Sol.h" />
-    <ClInclude Include="src\TRex.h" />
+    <ClCompile Include="src\Main.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

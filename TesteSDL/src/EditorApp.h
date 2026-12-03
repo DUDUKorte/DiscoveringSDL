@@ -60,6 +60,7 @@ public:
 	void PlaySound(const char* filepath, float gain = 0.5f);
 	void SetHideCursor(bool hide) const;
 	void RestartGame();
+	static std::string ToRelativeAssetPath(const std::string& rawPath);
 
 	static bool GetIsKeyPressed(SDL_Scancode ScanCode);
 	
