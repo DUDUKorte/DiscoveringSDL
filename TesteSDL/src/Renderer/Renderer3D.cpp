@@ -653,6 +653,47 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 	glm::mat3 matrizTrans = meshTeste.GetTransformMatrix();
 	matrizTrans = glm::inverseTranspose(matrizTrans);
 
+	glm::vec3 centroideMesh = glm::vec3(0.0f);
+	glm::vec3 S = glm::vec3(0.0f);
+	std::vector<FastPhongLight> fastLights = {};
+
+	bool isFastPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::FastPhong && meshTeste.GetAfectedByLights() && meshTeste.GetFill());
+	// adquire L e H
+	if (isFastPhong) {
+		centroideMesh = meshTeste.GetCentroide();
+
+		S = { 0.0f, 0.0f, -1.0f };
+		if (MainCamera->IsPerspective()) {
+			S = glm::normalize(MainCamera->GetPos() - centroideMesh);
+		}
+		else {
+			S = -MainCamera->Get_N();
+		}
+
+		for (MeshLight* light : *SceneLights) {
+			float fatAtenuacao = 1.0f;
+			float lightDistance = glm::distance(centroideMesh, light->GetTransform().Position);
+
+			if (lightDistance > light->GetMaxDistance() && light->GetLightType() != LightType::DirectionalLight) {
+				continue;
+			}
+
+			if (light->GetLightType() != LightType::DirectionalLight) {
+				fatAtenuacao = glm::pow(1.0f - glm::clamp(lightDistance / light->GetMaxDistance(), 0.0f, 1.0f), 2.0f);
+			}
+
+			glm::vec3 lightPos = light->GetTransform().Position;
+			glm::vec3 lightIntensity = light->GetLightColor() * light->GetLightIntensity();
+
+			glm::vec3 L = lightPos - centroideMesh;
+			L = glm::normalize(L);
+			glm::vec3 H = glm::normalize(S + L);
+
+			glm::vec3 effectiveIntensity = light->GetLightColor() * light->GetLightIntensity() * fatAtenuacao;
+			fastLights.push_back({ L, H, effectiveIntensity });
+		}
+	}
+
 	for (face& currentFace : meshTeste.GetFaces()) {
 		if (currentFace.vertices.empty()) { continue; }
 
@@ -707,7 +748,8 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 
 				interpolateVertices = true;
 			}
-			else if (LightAlgorithm == LightAlgorithms::Phong && meshTeste.GetAfectedByLights() && !Renderer3D::WireframeMode) {
+
+			else if ((LightAlgorithm == LightAlgorithms::Phong || LightAlgorithm == LightAlgorithms::FastPhong) && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
 				glm::vec3 vertexNormal = meshTeste.GetVertexNormals()[i];
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
@@ -746,7 +788,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 		}
 
 		if (!Renderer3D::WireframeMode) {
-			FillPoly(currentVertices, minMaxFace, interpolateVertices, &meshTeste, currentVerticesSRU);
+			FillPoly(currentVertices, minMaxFace, interpolateVertices, &meshTeste, currentVerticesSRU, fastLights);
 		}
 		if(Renderer3D::WireframeMode){
 			DrawColor = LeandroColor(1.0f, 1.0f, 1.0f, 1.0f);
@@ -812,6 +854,28 @@ glm::vec3 Renderer3D::CalculateConstantLightning(glm::vec3 normal, glm::vec3 cen
 		if (diffuseScalar > 0.0f) {
 			glm::vec3 specularR = glm::reflect(-lightVector, normal);
 			specularResult += glm::pow(glm::max(glm::dot(specularR, observerVector), 0.0f), specular_brightness) * lightIntensity * specular * fatAtenuacao;
+		}
+	}
+
+	return glm::clamp(ambientResult + diffuseResult + specularResult, 0.0f, 1.0f);
+}
+
+glm::vec3 Renderer3D::CalculateFastPhongLightning(glm::vec3 normal, MeshMaterial& material, const std::vector<FastPhongLight>& fastLights)
+{
+	glm::vec3 ambientResult = AmbientLight * material.ambientReflection * material.baseColor;
+	glm::vec3 diffuseResult = { 0.0f, 0.0f, 0.0f };
+	glm::vec3 specularResult = { 0.0f, 0.0f, 0.0f };
+
+	for (const FastPhongLight& light : fastLights) {
+		float diffuseScalar = glm::max(glm::dot(normal, light.L), 0.0f);
+		diffuseResult += diffuseScalar * light.lightIntensity * material.diffuse * material.baseColor;
+
+		if (diffuseScalar > 0.0f) {
+			float nDotH = glm::dot(normal, light.H);
+			if (nDotH > 0.0f) {
+				float specScalar = glm::pow(nDotH, material.specular_brightness * 4.0f);
+				specularResult += specScalar * light.lightIntensity * material.specular;
+			}
 		}
 	}
 
@@ -893,7 +957,7 @@ void Renderer3D::FindIntersections(const std::vector<std::pair<glm::vec3, glm::v
 	}
 }
 
-void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate, Mesh* mesh, const std::vector<glm::vec3>& verticesSRU)
+void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate, Mesh* mesh, const std::vector<glm::vec3>& verticesSRU, const std::vector<FastPhongLight>& fastLights)
 {
 	// é pra todas as faces serem triângulos agora
 	if (vertices.size() != 3) { return; }
@@ -934,7 +998,9 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 
 	float* zBuf = ZBuffer->data();
 	auto* colBuf = Buffer->data();
-	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && !Renderer3D::WireframeMode);
+
+	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && mesh->GetFill());
+	bool isFastPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::FastPhong && mesh->GetAfectedByLights() && mesh->GetFill());
 
 	// usa os vértices originais para o cálcul dos pesos
 	const glm::vec3& v0 = vertices[0].first;
@@ -950,7 +1016,7 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 	float dZdx = dAlphaX * v0.z + dBetaX * v1.z + dGammaX * v2.z;
 
 	glm::vec3 dNormalX(0.0f);
-	if (isPhong) {
+	if (isPhong || isFastPhong) {
 		dNormalX = dAlphaX * n0 + dBetaX * n1 + dGammaX * n2;
 	}
 
@@ -986,7 +1052,7 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 		float gamma = 1.0f - alpha - beta;
 
 		float currentZ = alpha * v0.z + beta * v1.z + gamma * v2.z;
-		glm::vec3 currentNormal = isPhong ? (alpha * n0 + beta * n1 + gamma * n2) : glm::vec3(0.0f);
+		glm::vec3 currentNormal = isPhong || isFastPhong ? (alpha * n0 + beta * n1 + gamma * n2) : glm::vec3(0.0f);
 
 		int rowOffset = y * width;
 
@@ -1001,6 +1067,11 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 					glm::vec3 worldPos = alpha * verticesSRU[0] + beta * verticesSRU[1] + gamma * verticesSRU[2];
 					glm::vec3 resultColor = CalculateConstantLightning(normal, worldPos, mesh->GetMaterial());
 
+					colBuf[idx] = LeandroColor(resultColor.x, resultColor.y, resultColor.z, 1.0f);
+				}
+				else if (isFastPhong) {
+					glm::vec3 normal = glm::normalize(currentNormal);
+					glm::vec3 resultColor = CalculateFastPhongLightning(normal, mesh->GetMaterial(), fastLights);
 					colBuf[idx] = LeandroColor(resultColor.x, resultColor.y, resultColor.z, 1.0f);
 				}
 				else if (interpolate) {
@@ -1020,7 +1091,7 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 			beta += dBetaX;
 			gamma += dGammaX;
 			currentZ += dZdx;
-			if (isPhong) {
+			if (isPhong || isFastPhong) {
 				currentNormal += dNormalX;
 			}
 		}
