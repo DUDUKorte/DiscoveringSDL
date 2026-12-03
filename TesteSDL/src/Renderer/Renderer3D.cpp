@@ -657,7 +657,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 	glm::vec3 S = glm::vec3(0.0f);
 	std::vector<FastPhongLight> fastLights = {};
 
-	bool isFastPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::FastPhong && meshTeste.GetAfectedByLights() && meshTeste.GetFill());
+	bool isFastPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::FastPhong && meshTeste.GetAfectedByLights() && !Renderer3D::WireframeMode);
 	// adquire L e H
 	if (isFastPhong) {
 		centroideMesh = meshTeste.GetCentroide();
@@ -749,7 +749,7 @@ void Renderer3D::DrawMesh(Mesh& meshTeste)
 				interpolateVertices = true;
 			}
 
-			else if ((LightAlgorithm == LightAlgorithms::Phong || LightAlgorithm == LightAlgorithms::FastPhong) && meshTeste.GetAfectedByLights() && meshTeste.GetFill()) {
+			else if ((LightAlgorithm == LightAlgorithms::Phong || LightAlgorithm == LightAlgorithms::FastPhong) && meshTeste.GetAfectedByLights() && !Renderer3D::WireframeMode) {
 				glm::vec3 vertexNormal = meshTeste.GetVertexNormals()[i];
 				vertexNormal = matrizTrans * vertexNormal;
 				vertexNormal = glm::normalize(vertexNormal);
@@ -999,8 +999,8 @@ void Renderer3D::FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& ve
 	float* zBuf = ZBuffer->data();
 	auto* colBuf = Buffer->data();
 
-	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && mesh->GetFill());
-	bool isFastPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::FastPhong && mesh->GetAfectedByLights() && mesh->GetFill());
+	bool isPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::Phong && mesh->GetAfectedByLights() && !Renderer3D::WireframeMode);
+	bool isFastPhong = (Renderer3D::LightAlgorithm == LightAlgorithms::FastPhong && mesh->GetAfectedByLights() && !Renderer3D::WireframeMode);
 
 	// usa os vértices originais para o cálcul dos pesos
 	const glm::vec3& v0 = vertices[0].first;
