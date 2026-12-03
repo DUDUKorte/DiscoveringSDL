@@ -212,11 +212,10 @@ CollisionHit* PhysicsEngine::CheckBBCollision(const BoundingBox& a, const Boundi
 
 void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const Camera* camera, bool usePerspective)
 {
-	// Use GetForegroundDrawList() para garantir que desenhe por cima de qualquer janela/viewport
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
     ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 
-    //// 1. Monta a matriz View-Projection
+    
     //glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), mainWindow->CameraPos);
     //camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
     //camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
@@ -231,7 +230,6 @@ void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float ma
     //}
     glm::mat4 viewProj = camera->GetViewProjectionMatrix();
 
-    // Projeta coordenadas de mundo para pixels na tela
     auto WorldToScreen = [&](const glm::vec3& worldPos, ImVec2& outScreen) -> bool {
        glm::vec4 clip = viewProj * glm::vec4(worldPos, 1.0f);
        if (usePerspective && (clip.w <= 1e-6f || clip.z < 0.0f)) return false; // Ponto atrás ou colado na lente da câmera
@@ -241,13 +239,11 @@ void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float ma
        return true;
     };
 
-    // Se o ponto de origem estiver colado na câmera (clip.w <= 0.1f), avança ao longo da direção
     glm::vec3 renderStart = origin;
     ImVec2 startScreen;
     if (!WorldToScreen(renderStart, startScreen)) {
-       renderStart = origin + direction * 5.0f; // Salta 5 unidades à frente da câmera
+       renderStart = origin + direction * 5.0f; // 5 'pixels'? pra frente da camera
        if (!WorldToScreen(renderStart, startScreen)) {
-          // Se ainda assim estiver atrás, usa o centro da tela
           startScreen = ImVec2(mainViewport->Pos.x + mainViewport->Size.x * 0.5f,
                                mainViewport->Pos.y + mainViewport->Size.y * 0.5f);
        }
@@ -256,13 +252,13 @@ void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float ma
     if (hit.outHit) {
        ImVec2 hitScreen;
        if (WorldToScreen(hit.impactPoint, hitScreen)) {
-          // 1. Linha do tiro da origem até o impacto (Vermelha)
+          // linha vermelha
           drawList->AddLine(startScreen, hitScreen, IM_COL32(255, 50, 50, 255), 2.5f);
 
-          // 2. Círculo vermelho sólido no ponto de impacto
+          // circulo vermelho
           drawList->AddCircleFilled(hitScreen, 5.0f, IM_COL32(255, 20, 20, 255));
 
-          // 3. Vetor Normal da face atingida (Linha Amarela de 30 unidades)
+          // linha amarela
           ImVec2 normalEndScreen;
           if (WorldToScreen(hit.impactPoint + hit.normal * 30.0f, normalEndScreen)) {
              drawList->AddLine(hitScreen, normalEndScreen, IM_COL32(255, 230, 0, 255), 3.0f);
@@ -270,7 +266,7 @@ void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float ma
           }
        }
     } else {
-       // Tiro no vazio: traça a linha verde até maxDist
+       //  linha verde
        ImVec2 endScreen;
        glm::vec3 endPoint = origin + direction * maxDist;
        if (WorldToScreen(endPoint, endScreen)) {
@@ -284,7 +280,6 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 	ImDrawList* drawList = ImGui::GetBackgroundDrawList();
 	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 
-	//// Monta a mesma ViewProj do seu DrawMeshGPU
 	//glm::mat4 camTransform = glm::translate(glm::mat4(1.0f), mainWindow->CameraPos);
 	//camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
 	//camTransform = glm::rotate(camTransform, glm::radians(mainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
@@ -302,8 +297,6 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 	//}
 	glm::mat4 viewProj = camera->GetViewProjectionMatrix();
 
-	// Índices das 12 arestas que formam um cubo
-
 	for (BaseMesh* m : meshList) {
 		if (!m->GetCollision() || !m->GetBoundingBox().ShowDebug) continue;
 
@@ -315,21 +308,19 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 		for (int i = 0; i < 8; i++) {
 			glm::vec4 clip = viewProj * glm::vec4(bb.obbPoints[i], 1.0f);
 			if (usePerspective && (clip.w <= 1e-6f || clip.z < 0.0f)) {
-				validCorner[i] = false; // Ponto atrás da câmera
+				validCorner[i] = false; // atrás da camera
 				continue;
 			}
 			validCorner[i] = true;
 			glm::vec3 ndc = glm::vec3(clip) / clip.w;
 
-			// Converte de NDC (-1 a +1) para pixels da janela principal
 			float sx = mainViewport->Pos.x + (ndc.x * 0.5f + 0.5f) * mainViewport->Size.x;
 			float sy = mainViewport->Pos.y + (1.0f - (ndc.y * 0.5f + 0.5f)) * mainViewport->Size.y;
 			screenPts[i] = ImVec2(sx, sy);
 		}
 		
-		// DESENHA O VETOR (normal * penetration) DE CADA HIT
+		// VETOR DE CADA HIT
 		if (m->IsColliding()) {
-			// Projeta o centro da mesh atual na tela (Ponto Inicial da seta)
 			glm::vec4 startClip = viewProj * glm::vec4(bb.worldCenter, 1.0f);
 			if (!usePerspective || (startClip.w > 1e-6f && startClip.z >= 0.0f)) {
 				glm::vec3 startNdc = glm::vec3(startClip) / startClip.w;
@@ -339,7 +330,6 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 				);
 
 				for (const CollisionHit& hit : bb.OutHits) {
-					// Ponto final no mundo: Centro + (normal * penetration)
 					glm::vec3 pushVector = hit.normal * hit.penetration;
 					glm::vec3 endWorld = bb.worldCenter + pushVector;
 
@@ -352,23 +342,23 @@ void PhysicsEngine::DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const
 						mainViewport->Pos.y + (1.0f - (endNdc.y * 0.5f + 0.5f)) * mainViewport->Size.y
 					);
 
-					// Desenha a linha do empurrão (Amarelo vibrante) e uma bolinha na ponta
+					// linha amarela da penetração
 					drawList->AddLine(startScreen, endScreen, IM_COL32(255, 230, 0, 255), 3.0f);
 					drawList->AddCircleFilled(endScreen, 5.0f, IM_COL32(255, 120, 0, 255));
 				}
 			}
 		}
 
-		// VERMELHO se estiver colidindo, VERDE se estiver livre!
+		// cor da colis~~ao
 		ImU32 boxColor = m->IsColliding()
 			? IM_COL32(255, 45, 45, 255)
 			: IM_COL32(45, 255, 85, 255);
 
 		for (int e = 0; e < 12; e++) {
-			const int edges[12][2] = {
-				{ 0,1 },{ 1,3 },{ 3,2 },{ 2,0 }, // Face traseira (zMin)
-				{ 4,5 },{ 5,7 },{ 7,6 },{ 6,4 }, // Face frontal (zMax)
-				{ 0,4 },{ 1,5 },{ 2,6 },{ 3,7 }  // 4 conexões laterais
+			const int edges[12][2] = { // vish, nem lembro mais qq é isso auqi
+				{ 0,1 },{ 1,3 },{ 3,2 },{ 2,0 },
+				{ 4,5 },{ 5,7 },{ 7,6 },{ 6,4 },
+				{ 0,4 },{ 1,5 },{ 2,6 },{ 3,7 }
 			};
 			int i0 = edges[e][0];
 			int i1 = edges[e][1];

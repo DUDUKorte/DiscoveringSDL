@@ -14,7 +14,7 @@ void ScriptEngine::Init() {
 }
 
 void ScriptEngine::Shutdown() {
-	// Limpa estados se necessário
+
 }
 
 bool ScriptEngine::LoadMeshScript(BaseMesh* mesh, const std::string& filepath) {
@@ -123,7 +123,7 @@ void ScriptEngine::InitLuaBindings()
 	LE_CORE_TRACE("Binding Lua Classes....");
 	m_Lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table);
 
-	// 1. Bind do glm::vec3 (com construtores e operadores matemáticos + - *)
+	// Bind do glm::vec3
 	m_Lua.new_usertype<glm::vec3>("vec3",
 		sol::constructors<glm::vec3(), glm::vec3(float), glm::vec3(float, float, float)>(),
 		"x", &glm::vec3::x,
@@ -148,7 +148,7 @@ void ScriptEngine::InitLuaBindings()
 		"distance", [](const glm::vec3& a, const glm::vec3& b) { return glm::distance(a, b); }
 	);
 
-	// 2. Funções auxiliares de GLM (mix e smoothstep que você usou no Sol.cpp)
+	// Funções auxiliares de GLM
 	m_Lua.set_function("lerp_vec3", [](const glm::vec3& a, const glm::vec3& b, float t) {
 		return glm::mix(a, b, t);
 		});
@@ -174,7 +174,7 @@ void ScriptEngine::InitLuaBindings()
 		return glm::linearRand(minVal, maxVal);
 		});
 
-	// 3. Bind do Transform
+	// Bind do Transform
 	m_Lua.new_usertype<Transform>("Transform",
 		"Position", &Transform::Position,
 		"Rotation", &Transform::Rotation,
@@ -203,9 +203,9 @@ void ScriptEngine::InitLuaBindings()
 		"other", &RaycastHit::other
 	);
 
-	// 4. Bind da BaseMesh / Mesh / MeshLight
+	// BaseMesh  Mesh  MeshLight
 	m_Lua.new_usertype<BaseMesh>("BaseMesh",
-		// Identificação e Ciclo de Vida
+		// atributos principais
 		"GetName", [](BaseMesh& m) { return m.GetName(); },
 		"SetName", &BaseMesh::SetName,
 		"Destroy", [](BaseMesh& m) { m.SetShouldDestroy(true); },
@@ -242,7 +242,7 @@ void ScriptEngine::InitLuaBindings()
 		"IsColliding", &BaseMesh::IsColliding,
 		"GetHits", [](BaseMesh& m) { return sol::as_table(m.GetBoundingBox().OutHits); },
 
-		// Aparência e Material
+		// Material
 		"GetColor", [](BaseMesh& m) { return m.GetColor(); },
 		"SetColor", [](BaseMesh& m, const glm::vec3& c) { m.GetColor() = c; },
 		"GetMaterial", &BaseMesh::GetMaterial,
@@ -255,7 +255,7 @@ void ScriptEngine::InitLuaBindings()
 		}
 	);
 
-	//// 4. Bind da BaseMesh / Mesh / MeshLight
+	//// BaseMesh Mesh MeshLight
 	m_Lua.new_usertype<Mesh>("Mesh",
 		sol::base_classes, sol::bases<BaseMesh>() // Permite usar tudo de BaseMesh!
 	);
@@ -287,27 +287,20 @@ void ScriptEngine::InitLuaBindings()
 
 	// camera, pos, rot e vetores de direção // TODO >> MODIFICAR ISSO QUANDO TERMINAR DE FAZER A CÂMERA
 	sol::table camera = m_Lua.create_named_table("Camera");
-	camera.set_function("GetPos", []() { return EditorApp::Get()->GetWindowProperties().CameraPos; });
-	camera.set_function("SetPos", [](const glm::vec3& pos) { EditorApp::Get()->GetWindowProperties().CameraPos = pos; });
-	camera.set_function("GetPitch", []() { return EditorApp::Get()->GetWindowProperties().CameraRot.x; });
-	camera.set_function("GetYaw", []() { return EditorApp::Get()->GetWindowProperties().CameraRot.y; });
-	camera.set_function("SetRot", [](float pitch, float yaw) {
-		auto& rot = EditorApp::Get()->GetWindowProperties().CameraRot;
-		rot.x = pitch;
-		rot.y = yaw;
-		});
+	camera.set_function("GetPos", []() { return EditorApp::Get()->GetCamera()->GetPos(); });
+	camera.set_function("SetPos", [](const glm::vec3& pos) { EditorApp::Get()->GetCamera()->SetPos(pos); });
+	camera.set_function("GetPitch", []() { return EditorApp::Get()->GetCamera()->GetRot().x; });
+	camera.set_function("GetYaw", []() { return EditorApp::Get()->GetCamera()->GetRot().y; });
+	camera.set_function("SetRot", [](float pitch, float yaw) { EditorApp::Get()->GetCamera()->SetRot({ pitch , yaw}); });
 	camera.set_function("GetForward", []() {
-		auto& rot = EditorApp::Get()->GetWindowProperties().CameraRot;
-		glm::vec3 f = glm::rotateX(glm::vec3(0.0f, 0.0f, 1.0f), glm::radians(rot.x));
-		return glm::normalize(glm::rotateY(f, glm::radians(rot.y)));
+		glm::vec3 f = glm::rotateX(glm::vec3(0.0f, 0.0f, 1.0f), glm::radians(EditorApp::Get()->GetCamera()->GetRot().x));
+		return glm::normalize(glm::rotateY(f, glm::radians(EditorApp::Get()->GetCamera()->GetRot().y)));
 		});
 	camera.set_function("GetRight", []() {
-		auto& rot = EditorApp::Get()->GetWindowProperties().CameraRot;
-		return glm::normalize(glm::rotateY(glm::vec3(1.0f, 0.0f, 0.0f), glm::radians(rot.y)));
+		return glm::normalize(glm::rotateY(glm::vec3(1.0f, 0.0f, 0.0f), glm::radians(EditorApp::Get()->GetCamera()->GetRot().y)));
 		});
 	camera.set_function("GetForwardFlat", []() {
-		auto& rot = EditorApp::Get()->GetWindowProperties().CameraRot;
-		return glm::normalize(glm::rotateY(glm::vec3(0.0f, 0.0f, 1.0f), glm::radians(rot.y)));
+		return glm::normalize(glm::rotateY(glm::vec3(0.0f, 0.0f, 1.0f), glm::radians(EditorApp::Get()->GetCamera()->GetRot().y)));
 		});
 	
 	//SCENE (pegar uma mesh no mundo)
@@ -363,7 +356,7 @@ void ScriptEngine::InitLuaBindings()
 	scene.set_function("UIButton", [](std::string text) { return ImGui::Button(text.c_str());  });
 	scene.set_function("UIEnd", []() { ImGui::End();  });
 
-	// 5. Funções globais do Editor (ex: mudar cor de fundo ou esconder cursor)
+	// do Editor
 	m_Lua.set_function("SetBGColor", [](const glm::vec3& c) { EditorApp::Get()->GetBGColor() = c; });
 	m_Lua.set_function("SetHideCursor", [](bool hide) { EditorApp::Get()->SetHideCursor(hide); });
 	m_Lua.set_function("IsKeyPressed", [](int scancode) { return (int)EditorApp::Get()->GetIsKeyPressed((SDL_Scancode)scancode); });
