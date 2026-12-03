@@ -1,5 +1,5 @@
 # Trabalho de Computação Gráfica
-## Por Vinicius G. e Eduardo K.
+## Por Vinicius G. e Eduardo K. e Matheus S.
 
 ---
 
