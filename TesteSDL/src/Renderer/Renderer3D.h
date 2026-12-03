@@ -11,7 +11,7 @@
 // se for buildar release com suporte a vulkan precisa (logicamente) buildar num pc com o vulkan SDK instalado e USE_HARDWARE_RENDERER definido
 // mas também precisa colocar o shaderc_shared.lib ou shaderc_shared.dll (só testei com o .dll) na pasta da build
 // (ou pedir pro usuário instalar o vulkanSDK skdfjdklsfjldks)
-//#define USE_HARDWARE_RENDERER
+#define USE_HARDWARE_RENDERER
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
 #define MAX_LIGHTS 16
