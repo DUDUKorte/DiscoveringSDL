@@ -986,7 +986,7 @@ void EditorApp::RenderUI()
 	ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
 
 	ImGui::SeparatorText("Renderer Options");
-	const char* algorithms[] = { "Constant", "Gouraud", "Phong" };
+	const char* algorithms[] = { "Constant", "Gouraud", "Phong", "FastPhong"};
 	int currentAlgo = static_cast<int>(Renderer3D::LightAlgorithm);
 
 	if (ImGui::Combo("Light Algorithm", &currentAlgo, algorithms, IM_ARRAYSIZE(algorithms))) {

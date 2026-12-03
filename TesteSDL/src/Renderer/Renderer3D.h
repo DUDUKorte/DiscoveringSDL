@@ -11,7 +11,7 @@
 // se for buildar release com suporte a vulkan precisa (logicamente) buildar num pc com o vulkan SDK instalado e USE_HARDWARE_RENDERER definido
 // mas também precisa colocar o shaderc_shared.lib ou shaderc_shared.dll (só testei com o .dll) na pasta da build
 // (ou pedir pro usuário instalar o vulkanSDK skdfjdklsfjldks)
-#define USE_HARDWARE_RENDERER
+//#define USE_HARDWARE_RENDERER
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
 #define MAX_LIGHTS 16
@@ -56,9 +56,15 @@ struct FragmentUniformData {
 	GPULight lights[MAX_LIGHTS];
 };
 
+struct FastPhongLight {
+	glm::vec3 L;
+	glm::vec3 H;
+	glm::vec3 lightIntensity;
+};
+
 // @Mattsu TODO: Depois de fazer a triangulação das meshes tenta implementar um FastPhong (precisa ser com mesh triangulada)
 // Talvez seja melhor tentar fazer o fastphong depois de tu refatorar/reescrever o fillpoly, já q ele vai mudar p krl...
-enum LightAlgorithms { Constant = 0, Gouraud = 1, Phong };
+enum LightAlgorithms { Constant = 0, Gouraud = 1, Phong = 2, FastPhong };
 enum RendererModes { Software = 0, Hardware = 1 };
 
 class Renderer3D {
@@ -84,6 +90,8 @@ public:
 
 	static glm::vec3 CalculateConstantLightning(glm::vec3 normal, glm::vec3 centroide, MeshMaterial& material);
 
+	static glm::vec3 CalculateFastPhongLightning(glm::vec3 normal, MeshMaterial& material, const std::vector<FastPhongLight>& fastLights);
+
 	static void FindIntersections(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices);	
 
 	// @Mattsu TODO: Precisamos de um FillPoly pica, novo, primeiro tem que fazer a triangularização das meshes importadas
@@ -93,7 +101,7 @@ public:
 	// Mas a ideia é usar compute shading, cada núcleo da GPU cuida de 1 linha do fillpoly em simultâneo
 	// então vai ficar rápido p krll, como toda GPU, até as mais básicas tem mais de 720 núcleos pra rodar isso
 	// vai ser bem rápido, o tempo de 1 calcular termina o fill inteiro dql poly
-	static void FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate = false, Mesh* mesh = nullptr, const std::vector<glm::vec3>& verticesSRU = {});
+	static void FillPoly(const std::vector<std::pair<glm::vec3, glm::vec3>>& vertices, glm::vec2 minMaxY, bool interpolate = false, Mesh* mesh = nullptr, const std::vector<glm::vec3>& verticesSRU = {}, const std::vector<FastPhongLight>& fastLights = {});
 
 	static std::vector<uint32_t>* Buffer;
 	static std::vector<float>* ZBuffer;
