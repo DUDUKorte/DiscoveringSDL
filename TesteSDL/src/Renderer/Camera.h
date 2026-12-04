@@ -1,6 +1,6 @@
 #pragma once
-#include "Utils/LeandroMath.h"
-#include "Utils/CoreEditor.h"
+#include "Core/LeandroMath.h"
+#include <CoreEditor.h>
 
 struct WindowProperties;
 

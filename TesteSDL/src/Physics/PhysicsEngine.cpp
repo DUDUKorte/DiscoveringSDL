@@ -1,8 +1,8 @@
 #include "PhysicsEngine.h"
-#include <Utils/CoreEditor.h>
+#include <CoreEditor.h>
 
-#include "Renderer/Renderer3D.h"
-#include "Utils/Log.h"
+#include "Renderer/Pipeline/Renderer3D.h"
+#include "Core/Log.h"
 
 void PhysicsEngine::UpdateAndCheckCollision(const std::vector<BaseMesh*>& meshList)
 {

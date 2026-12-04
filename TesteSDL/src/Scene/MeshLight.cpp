@@ -1,5 +1,5 @@
-#include "EditorCore/MeshLight.h"
-#include "Utils/Log.h"
+#include "MeshLight.h"
+#include "Core/Log.h"
 
 MeshLight::MeshLight(const std::string& name, glm::vec3 firstVertex, const std::vector<glm::vec3>& v) : Mesh(name, firstVertex, v)
 {

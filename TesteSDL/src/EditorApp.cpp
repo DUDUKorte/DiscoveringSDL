@@ -1,7 +1,7 @@
 #include "EditorApp.h"
-#include "Renderer/Renderer3D.h"
-#include "Renderer/Camera.h"
-#include "Utils/Log.h"
+#include "Renderer/Pipeline/Renderer3D.h"
+#include "Renderer/Pipeline/Camera.h"
+#include "Core/Log.h"
 
 #include <Physics/PhysicsEngine.h>
 
@@ -56,94 +56,26 @@ EditorApp::~EditorApp()
 ///////////////////////////////////////////////////////////
 SDL_AppResult EditorApp::Init()
 {
-	/*IMGUI FUNCIONA PFV*/
-	LE_CORE_TRACE("Initializing SDL...");
-	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO))
-	{
-		printf("Error: SDL_Init(): %s\n", SDL_GetError());
+	// Window
+	m_Window = new LE::Window();
+	if (!m_Window->Init()) {
 		return SDL_APP_FAILURE;
 	}
+	m_Window->Show();
 
-	// Create window with SDL_Renderer graphics context
-	float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-	SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
-
-	LE_CORE_TRACE("Creating SDL Window...");
-	m_WindowProperties.Window = SDL_CreateWindow("LeandroEditor 2D", static_cast<int>(m_WindowProperties.Width) * main_scale, static_cast<int>(m_WindowProperties.Height) * main_scale, window_flags);
-	if (m_WindowProperties.Window == nullptr)
-	{
-		printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
+	// renderer
+	m_GPUDevice = new LE::GPUDevice();
+	if (!m_GPUDevice->Init(m_Window)) {
 		return SDL_APP_FAILURE;
 	}
+	m_WindowProperties.GPUDevice = (SDL_GPUDevice*)m_GPUDevice->GetBackendGPU();
 
-	LE_CORE_TRACE("Creating SDL Renderer...");
-	m_WindowProperties.GPUDevice = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL, false, "vulkan");
-	if (!m_WindowProperties.GPUDevice) {
-		SDL_Log("Error: SDL_CreateGPUDevice(): %s\n", SDL_GetError());
-		return SDL_APP_FAILURE;
-	}
+	// Window
+	m_Window->InitImGui(m_GPUDevice);
 	
-	if (!SDL_ClaimWindowForGPUDevice(m_WindowProperties.GPUDevice, m_WindowProperties.Window)) {
-		SDL_Log("Error: SDL_ClaimWindowForGPUDevice(): %s\n", SDL_GetError());
-		return SDL_APP_FAILURE;
-	}
-
-	SDL_SetGPUSwapchainParameters(m_WindowProperties.GPUDevice, m_WindowProperties.Window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_IMMEDIATE);
-
-	SDL_SetWindowPosition(m_WindowProperties.Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-	SDL_ShowWindow(m_WindowProperties.Window);
-
-	LE_CORE_TRACE("Setting up Dear ImGui context...");
-	// Setup Dear ImGui context
-	IMGUI_CHECKVERSION();
-	ImGui::CreateContext();
-	ImGuiIO& io = ImGui::GetIO(); (void)io;
-	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
-	io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
-	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
-
-
-	//style.ScaleAllSizes(main_scale);        // Bake a fixed style scale. (until we have a solution for dynamic style scaling, changing this requires resetting Style + calling this again)
-	//style.FontScaleDpi = main_scale;        // Set initial font scale. (in docking branch: using io.ConfigDpiScaleFonts=true automatically overrides this for every window depending on the current monitor)
-
-	// Setup Dear ImGui style
-	SetupCustomEditorStyle(main_scale);
-	io.Fonts->AddFontFromFileTTF("./Assets/fonts/RobotoMono-Bold.ttf", 16.0f);
-
-	// Setup Platform/Renderer backends
-	ImGui_ImplSDL3_InitForSDLGPU(m_WindowProperties.Window);
-	ImGui_ImplSDLGPU3_InitInfo init_info = {};
-	init_info.Device = m_WindowProperties.GPUDevice;
-	init_info.ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(m_WindowProperties.GPUDevice, m_WindowProperties.Window);
-	init_info.MSAASamples = SDL_GPU_SAMPLECOUNT_1;                      // Only used in multi-viewports mode.
-	init_info.SwapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;  // Only used in multi-viewports mode.
-	init_info.PresentMode = SDL_GPU_PRESENTMODE_VSYNC;
-	ImGui_ImplSDLGPU3_Init(&init_info);
-
-	ImGuizmo::Style& gizmoStyle = ImGuizmo::GetStyle();
-
-	//// 1. Espessuras e tamanhos (em pixels)
-	gizmoStyle.TranslationLineThickness = 4.0f; // Grossura das linhas de mover
-	gizmoStyle.TranslationLineArrowSize = 7.0f; // Tamanho da ponta da seta
-	gizmoStyle.RotationLineThickness = 3.0f; // Grossura do anel de rotação
-	gizmoStyle.RotationOuterLineThickness = 4.0f; // Grossura do anel externo de rotação
-	gizmoStyle.ScaleLineThickness = 4.0f; // Grossura das linhas de escala
-	gizmoStyle.ScaleLineCircleSize = 7.0f; // Tamanho do quadradinho/bolinha na ponta da escala
-	gizmoStyle.CenterCircleSize = 6.0f; // Tamanho do círculo central
-
-	// Setup Platform/Renderer backends
-	//ImGui_ImplSDL3_InitForSDLRenderer(m_WindowProperties.Window, m_WindowProperties.Renderer);
-	//ImGui_ImplSDLRenderer3_Init(m_WindowProperties.Renderer);
-
-	//Update Width/Height values
-	LE_CORE_TRACE("Updating Window size...");
-	SDL_GetWindowSizeInPixels(m_WindowProperties.Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
-	LE_CORE_TRACE("WIDTH: " + std::to_string(m_WindowProperties.Width) + " | HEIGHT: " + std::to_string(m_WindowProperties.Height));
-
-	m_FrameBuffer = new std::vector<uint32_t>(m_WindowProperties.Width * m_WindowProperties.Height);
-	m_ZBuffer = new std::vector<float>(m_WindowProperties.Height * m_WindowProperties.Width);
-
+	//SDL_GetWindowSizeInPixels(m_WindowProperties.Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
+	m_WindowProperties.Width = m_Window->GetWidth();
+	m_WindowProperties.Height = m_Window->GetHeight();
 
 	// Inicializa o buffer
 	SDL_GPUTextureCreateInfo textInfo = {};
@@ -166,10 +98,7 @@ SDL_AppResult EditorApp::Init()
 	m_Camera = new Camera(0.1f, 100000.0f, 60.0f, Renderer3D::UsePerspective, m_WindowProperties);
 
 	// Seta as variáveis do renderer
-	Renderer3D::Init(m_FrameBuffer, m_ZBuffer, &m_WindowProperties, &m_GlobalMeshLights, m_Camera);
-	if (Renderer3D::RendererMode == RendererModes::Hardware) {
-		Renderer3D::InitGPU(&m_WindowProperties);
-	}
+	Renderer3D::Init(&m_WindowProperties, &m_GlobalMeshLights, m_Camera);
 
 	m_BgColor = {0.2f, 0.2f, 0.2f};
 
@@ -183,106 +112,6 @@ SDL_AppResult EditorApp::Init()
 ///////////////////////////////////////////////////////////
 
 
-void EditorApp::SetupCustomEditorStyle(float main_scale) {
-	ImGuiStyle& style = ImGui::GetStyle();
-	ImGuiIO& io = ImGui::GetIO();
-
-	// 1. Paddings e Espaçamentos (10 e 5)
-	style.WindowPadding = ImVec2(10.0f, 10.0f);
-	style.FramePadding = ImVec2(10.0f, 5.0f);
-	style.ItemSpacing = ImVec2(10.0f, 5.0f);
-	style.ItemInnerSpacing = ImVec2(5.0f, 5.0f);
-	style.IndentSpacing = 10.0f;
-	style.GrabMinSize = 14.0f;
-	style.ScrollbarSize = 10.0f;
-
-	// 2. Bordas e Arredondamentos (4 e 2)
-	style.WindowBorderSize = 0.0f;
-	style.ChildBorderSize = 2.0f;
-	style.PopupBorderSize = 0.0f;
-	style.FrameBorderSize = 1.0f;
-	style.TabBorderSize = 0.0f;
-
-	style.WindowRounding = 5.0f;
-	style.ChildRounding = 4.0f;
-	style.FrameRounding = 2.0f;
-	style.PopupRounding = 2.0f;
-	style.ScrollbarRounding = 2.0f;
-	style.GrabRounding = 2.0f;
-	style.TabRounding = 2.0f;
-
-	style.ScrollbarSize = 10.0f;
-	style.ScrollbarPadding = 4.0f;
-
-	style.TabBarBorderSize = 0.0f;
-	style.TabBarOverlineSize = 0.0f;
-
-	style.WindowTitleAlign = ImVec2(0.5f, 0.5f);
-	style.WindowBorderHoverPadding = 7.0f;
-	style.WindowMenuButtonPosition = ImGuiDir_Right;
-	style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
-	style.SeparatorSize = 5.0f;
-	style.SeparatorTextBorderSize = 5.0f;
-	style.SeparatorTextAlign = ImVec2(0.5f, 0.5f);
-	style.DockingSeparatorSize = 0.0f;
-
-	// 3. Paleta de Cores extraída direto da sua print
-	ImVec4* colors = style.Colors;
-
-	// Fundos principais (Cinza-ardósia escuro: ~34, 42, 45)
-	colors[ImGuiCol_WindowBg] = ImVec4(0.13f, 0.16f, 0.18f, 0.6f);
-	colors[ImGuiCol_ChildBg] = ImVec4(0.13f, 0.16f, 0.18f, 0.7f);
-	colors[ImGuiCol_PopupBg] = ImVec4(0.11f, 0.13f, 0.15f, 0.6f);
-
-	// Bordas e Separadores (~80, 82, 87)
-	colors[ImGuiCol_Border] = ImVec4(0.31f, 0.32f, 0.34f, 0.65f);
-	colors[ImGuiCol_BorderShadow] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
-	colors[ImGuiCol_Separator] = ImVec4(0.31f, 0.32f, 0.34f, 0.65f);
-	colors[ImGuiCol_SeparatorHovered] = ImVec4(0.24f, 0.41f, 0.59f, 0.78f);
-	colors[ImGuiCol_SeparatorActive] = ImVec4(0.24f, 0.41f, 0.59f, 1.00f);
-
-	// Inputs, DragFloats e Checkboxes (Quase preto azulado: ~17, 22, 26)
-	colors[ImGuiCol_FrameBg] = ImVec4(0.07f, 0.09f, 0.10f, 0.8f);
-	colors[ImGuiCol_FrameBgHovered] = ImVec4(0.12f, 0.15f, 0.18f, 0.9f);
-	colors[ImGuiCol_FrameBgActive] = ImVec4(0.16f, 0.21f, 0.25f, 0.9f);
-
-	// Barra de Título das Janelas / Dock (~22, 39, 60)
-	colors[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.15f, 0.24f, 1.00f);
-	colors[ImGuiCol_TitleBgActive] = ImVec4(0.12f, 0.22f, 0.35f, 1.00f);
-	colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.09f, 0.15f, 0.24f, 0.75f);
-
-	// Botões, Headers ("Transform") e Seleções (Azul ~60, 105, 150)
-	colors[ImGuiCol_Button] = ImVec4(0.24f, 0.41f, 0.59f, 1.00f);
-	colors[ImGuiCol_ButtonHovered] = ImVec4(0.29f, 0.51f, 0.75f, 1.00f);
-	colors[ImGuiCol_ButtonActive] = ImVec4(0.18f, 0.35f, 0.53f, 1.00f);
-
-	colors[ImGuiCol_Header] = ImVec4(0.20f, 0.34f, 0.49f, 1.00f);
-	colors[ImGuiCol_HeaderHovered] = ImVec4(0.26f, 0.45f, 0.65f, 1.00f);
-	colors[ImGuiCol_HeaderActive] = ImVec4(0.29f, 0.51f, 0.75f, 1.00f);
-
-	// Abas do Docking ("Control pannel", "Inspector")
-	colors[ImGuiCol_Tab] = ImVec4(0.14f, 0.24f, 0.36f, 1.00f);
-	colors[ImGuiCol_TabHovered] = ImVec4(0.29f, 0.51f, 0.75f, 1.00f);
-	colors[ImGuiCol_TabSelected] = ImVec4(0.25f, 0.46f, 0.70f, 1.00f);
-	colors[ImGuiCol_TabDimmed] = ImVec4(0.09f, 0.15f, 0.24f, 1.00f);
-	colors[ImGuiCol_TabDimmedSelected] = ImVec4(0.18f, 0.32f, 0.48f, 1.00f);
-
-	// Checkmark, Sliders e Destaques (Azul vivo ~58, 128, 224)
-	colors[ImGuiCol_CheckMark] = ImVec4(0.23f, 0.50f, 0.88f, 1.00f);
-	colors[ImGuiCol_SliderGrab] = ImVec4(0.24f, 0.45f, 0.68f, 1.00f);
-	colors[ImGuiCol_SliderGrabActive] = ImVec4(0.29f, 0.55f, 0.85f, 1.00f);
-	colors[ImGuiCol_DockingPreview] = ImVec4(0.24f, 0.45f, 0.68f, 0.70f);
-
-	// Ajuste para Multi-Viewports (mantém cantos retos quando a janela sai do app)
-	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
-		style.WindowRounding = 0.0f;
-		style.Colors[ImGuiCol_WindowBg].w = 0.6f;
-	}
-
-	// Aplica o DPI scale por cima dos tamanhos configurados
-	style.ScaleAllSizes(main_scale);
-	style.FontScaleDpi = main_scale;
-}
 
 
 ///////////////////////////////////////////////////////////
@@ -357,8 +186,6 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 	}
 	else if (event->type == SDL_EVENT_WINDOW_RESIZED) {
 		SDL_GetWindowSize(m_WindowProperties.Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
-		m_FrameBuffer->resize(m_WindowProperties.Width * m_WindowProperties.Height);
-		m_ZBuffer->resize(m_WindowProperties.Width * m_WindowProperties.Height);
 		//SDL_GPUTexture* markForDelete = m_Buffer;
 		//m_Buffer = SDL_CreateTexture(m_WindowProperties.Renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, m_WindowProperties.Width, m_WindowProperties.Height);
 		
@@ -713,85 +540,35 @@ SDL_AppResult EditorApp::UpdateAndRender()
 		SDL_SubmitGPUCommandBuffer(commandBuffer);
 		return SDL_APP_CONTINUE;
 	}
+	// limpa a tela com bgColor
+	SDL_GPUColorTargetInfo colorTarget = {};
+	colorTarget.texture = swapChainTexture;
+	colorTarget.clear_color = { m_BgColor.x, m_BgColor.y, m_BgColor.z, 1.0f };
+	colorTarget.load_op = SDL_GPU_LOADOP_CLEAR;
+	colorTarget.store_op = SDL_GPU_STOREOP_STORE;
 
-	// Preenche o buffer com a cor neutra do fundo
-	if (Renderer3D::RendererMode == RendererModes::Software) {
-		std::ranges::fill(*m_FrameBuffer, LeandroColor(m_BgColor.x, m_BgColor.y, m_BgColor.z, 1.0f)); // Limpa a tela na cor que queremos
-		std::ranges::fill(*m_ZBuffer, 9999999.0f); // preenche o zbuffer
-	}
-	else if (Renderer3D::RendererMode == RendererModes::Hardware) {
-		// limpa a tela com bgColor
-		SDL_GPUColorTargetInfo colorTarget = {};
-		colorTarget.texture = swapChainTexture;
-		colorTarget.clear_color = { m_BgColor.x, m_BgColor.y, m_BgColor.z, 1.0f };
-		colorTarget.load_op = SDL_GPU_LOADOP_CLEAR;
-		colorTarget.store_op = SDL_GPU_STOREOP_STORE;
+	// limpa o zbuffer
+	SDL_GPUDepthStencilTargetInfo depthTarget = {};
+	depthTarget.texture = Renderer3D::DepthTexture;
+	depthTarget.clear_depth = 1.0f;
+	depthTarget.load_op = SDL_GPU_LOADOP_CLEAR;
+	depthTarget.store_op = SDL_GPU_STOREOP_DONT_CARE;
 
-		// limpa o zbuffer
-		SDL_GPUDepthStencilTargetInfo depthTarget = {};
-		depthTarget.texture = Renderer3D::DepthTexture;
-		depthTarget.clear_depth = 1.0f;
-		depthTarget.load_op = SDL_GPU_LOADOP_CLEAR;
-		depthTarget.store_op = SDL_GPU_STOREOP_DONT_CARE;
-
-		// abre o renderPass, vincula o pipelline e aí desenha oq quiser (no caso, as meshes)
-		renderPass3D = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, &depthTarget);
-		SDL_BindGPUGraphicsPipeline(renderPass3D, Renderer3D::DefaultPipeline);
-	}
+	// abre o renderPass, vincula o pipelline e aí desenha oq quiser (no caso, as meshes)
+	renderPass3D = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, &depthTarget);
+	SDL_BindGPUGraphicsPipeline(renderPass3D, Renderer3D::DefaultPipeline);
 
 	// Draw polygons
 	for (BaseMesh* m : m_GlobalMeshes) {
 		// Desnha 3D!!!!
 		if (m->GetType() != MeshTypes::Type2D && !(m->GetHiddenInGame() && m_GameStarted && !m_GameSimulate)) {
-			if (Renderer3D::RendererMode == RendererModes::Hardware) {
-				Renderer3D::DrawMeshGPU(static_cast<Mesh&>(*(m)), commandBuffer, renderPass3D);
-			}
-			else if (Renderer3D::RendererMode == RendererModes::Software) {
-				Renderer3D::DrawMesh(static_cast<Mesh&>(*(m)));
-			}
-			continue;
+			Renderer3D::DrawMeshGPU(static_cast<Mesh&>(*(m)), commandBuffer, renderPass3D);
 		}
 	}
 	
 	// SEMPRE Fechar o render pass 3D aqui
-	if (Renderer3D::RendererMode == RendererModes::Hardware) {
-		SDL_EndGPURenderPass(renderPass3D);
-	}
+	SDL_EndGPURenderPass(renderPass3D);
 
-	// Software Rendering usando a SDLGPUtexture lá
-	if (Renderer3D::RendererMode == RendererModes::Software) {
-		// copia tudo de FrameBuffer pra vram da gpu
-		void* mapeamento = SDL_MapGPUTransferBuffer(m_WindowProperties.GPUDevice, m_TransferBuffer, true);
-		memcpy(mapeamento, m_FrameBuffer->data(), m_WindowProperties.Width * m_WindowProperties.Height * sizeof(uint32_t));
-		SDL_UnmapGPUTransferBuffer(m_WindowProperties.GPUDevice, m_TransferBuffer);
-
-		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(commandBuffer);
-		SDL_GPUTextureTransferInfo transferInfo = {};
-		transferInfo.transfer_buffer = m_TransferBuffer;
-		transferInfo.offset = 0;
-
-		SDL_GPUTextureRegion textRegion = {};
-		textRegion.texture = m_Buffer;
-		textRegion.w = m_WindowProperties.Width;
-		textRegion.h = m_WindowProperties.Height;
-		textRegion.d = 1;
-
-		SDL_UploadToGPUTexture(copyPass, &transferInfo, &textRegion, false);
-		SDL_EndGPUCopyPass(copyPass);
-		// copia a textura/pixels do m_Buffer da vram pra swapchain
-		SDL_GPUBlitInfo blitInfo = {};
-		blitInfo.source.texture = m_Buffer;
-		blitInfo.source.w = m_WindowProperties.Width;
-		blitInfo.source.h = m_WindowProperties.Height;
-	
-		blitInfo.destination.texture = swapChainTexture;
-		blitInfo.destination.w = m_WindowProperties.Width;
-		blitInfo.destination.h = m_WindowProperties.Height;
-
-		blitInfo.load_op = SDL_GPU_LOADOP_DONT_CARE;
-
-		SDL_BlitGPUTexture(commandBuffer, &blitInfo);
-	}
 	// último render pass pra desenhar a imgui por cima
 	ImGui_ImplSDLGPU3_PrepareDrawData(ImGui::GetDrawData(), commandBuffer);
 	SDL_GPUColorTargetInfo colorTargInfo = {};
@@ -992,24 +769,6 @@ void EditorApp::RenderUI()
 	if (ImGui::Combo("Light Algorithm", &currentAlgo, algorithms, IM_ARRAYSIZE(algorithms))) {
 		Renderer3D::LightAlgorithm = static_cast<LightAlgorithms>(currentAlgo);
 	}
-
-	const char* rendererModes[] = { "Software", "Hardware" };
-	int currentRenderer = static_cast<int>(Renderer3D::RendererMode);
-
-
-#ifdef USE_HARDWARE_RENDERER
-	if (ImGui::Combo("Renderer Mode", &currentRenderer, rendererModes, IM_ARRAYSIZE(rendererModes))) {
-		Renderer3D::RendererMode = static_cast<RendererModes>(currentRenderer);
-		if (Renderer3D::RendererMode == RendererModes::Software) {
-			SDL_ReleaseGPUGraphicsPipeline(m_WindowProperties.GPUDevice, Renderer3D::DefaultPipeline);
-			Renderer3D::Init(m_FrameBuffer, m_ZBuffer, &m_WindowProperties, &m_GlobalMeshLights, m_Camera);
-		}
-		else {
-			Renderer3D::InitGPU(&m_WindowProperties);
-		}
-	}
-
-#endif
 
 	ImGui::Checkbox("Wireframe Mode", &Renderer3D::WireframeMode);
 	if (ImGui::Checkbox("Perspective", &Renderer3D::UsePerspective)) {

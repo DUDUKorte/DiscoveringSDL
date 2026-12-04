@@ -5,7 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <SDL3/SDL.h>
 #include <sol/sol.hpp>
-#include <Utils/LeandroMath.h>
+#include <Core/LeandroMath.h>
 
 #include "Physics/BoundingBox.h"
 

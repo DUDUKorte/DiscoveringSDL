@@ -1,5 +1,5 @@
 #pragma once
-#include "EditorCore/BaseMesh.h"
+#include "BaseMesh.h"
 
 struct face {
 	std::vector<int> vertices;

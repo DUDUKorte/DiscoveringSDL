@@ -24,6 +24,7 @@
     <ProjectGuid>{a4e77362-44a2-4ca4-9bff-0a91afda5638}</ProjectGuid>
     <RootNamespace>TesteSDL</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>LeandroEngine</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -158,18 +159,22 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="src\EditorCore\BaseMesh.cpp" />
+    <ClCompile Include="src\Assets\AssetManager.cpp" />
+    <ClCompile Include="src\Assets\Importer.cpp" />
+    <ClCompile Include="src\Core\Events.cpp" />
+    <ClCompile Include="src\Core\LayerStack.cpp" />
+    <ClCompile Include="src\Core\Timestep.h" />
+    <ClCompile Include="src\Scene\BaseMesh.cpp" />
     <ClCompile Include="src\EditorApp.cpp" />
-    <ClCompile Include="src\EditorCore\ScriptEngine.cpp" />
+    <ClCompile Include="src\Scripting\ScriptEngine.cpp" />
     <ClCompile Include="src\Physics\PhysicsEngine.cpp" />
+    <ClCompile Include="src\Platform\Input.cpp" />
+    <ClCompile Include="src\Platform\Window.cpp" />
     <ClCompile Include="src\Renderer\Camera.cpp" />
-    <ClCompile Include="src\Utils\Log.cpp" />
-    <ClCompile Include="src\Application.cpp" />
-    <ClCompile Include="src\EditorCore\Mesh.cpp" />
-    <ClCompile Include="src\EditorCore\Mesh2D.cpp" />
-    <ClCompile Include="src\EditorCore\MeshLight.cpp" />
-    <ClCompile Include="src\EditorCore\Pipe.cpp" />
-    <ClCompile Include="src\Renderer\Renderer2D.cpp" />
+    <ClCompile Include="src\Core\Log.cpp" />
+    <ClCompile Include="src\Core\Application.cpp" />
+    <ClCompile Include="src\Scene\Mesh.cpp" />
+    <ClCompile Include="src\Scene\MeshLight.cpp" />
     <ClCompile Include="src\Renderer\Renderer3D.cpp" />
     <ClCompile Include="vendor\ImGuizmo\ImGuizmo.cpp" />
     <ClCompile Include="vendor\ImGui\imgui\backends\imgui_impl_sdl3.cpp" />
@@ -190,23 +195,33 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\Application.h" />
-    <ClInclude Include="src\EditorCore\BaseMesh.h" />
+    <ClInclude Include="src\Assets\Importer.h" />
+    <ClInclude Include="src\Audio\AudioEngine.h" />
+    <ClInclude Include="src\Core\Application.h" />
+    <ClInclude Include="src\Core\Events.h" />
+    <ClInclude Include="src\Core\Layer.h" />
+    <ClInclude Include="src\Core\LayerStack.h" />
+    <ClInclude Include="src\Renderer\GraphicsContext.h" />
+    <ClInclude Include="src\Renderer\ShaderCompiler.h" />
+    <ClInclude Include="src\Scene\BaseMesh.h" />
     <ClInclude Include="src\EditorApp.h" />
-    <ClInclude Include="src\EditorCore\ScriptEngine.h" />
+    <ClInclude Include="src\Scripting\ScriptEngine.h" />
     <ClInclude Include="src\EntryPoint.h" />
     <ClInclude Include="src\LeandroEditor.h" />
     <ClInclude Include="src\Physics\BoundingBox.h" />
     <ClInclude Include="src\Physics\PhysicsEngine.h" />
+    <ClInclude Include="src\Platform\Input.h" />
+    <ClInclude Include="src\Platform\Window.h" />
     <ClInclude Include="src\Renderer\Camera.h" />
-    <ClInclude Include="src\Utils\CoreEditor.h" />
-    <ClInclude Include="src\Utils\LeandroMath.h" />
-    <ClInclude Include="src\Utils\Log.h" />
-    <ClInclude Include="src\EditorCore\Mesh.h" />
-    <ClInclude Include="src\EditorCore\Mesh2D.h" />
-    <ClInclude Include="src\EditorCore\MeshLight.h" />
-    <ClInclude Include="src\EditorCore\Pipe.h" />
-    <ClInclude Include="src\Renderer\Renderer2D.h" />
+    <ClInclude Include="src\Scene\Components.h" />
+    <ClInclude Include="src\Scene\Entity.h" />
+    <ClInclude Include="src\Scene\Scene.h" />
+    <ClInclude Include="src\Scene\SceneSerializer.h" />
+    <ClInclude Include="src\CoreEditor.h" />
+    <ClInclude Include="src\Core\LeandroMath.h" />
+    <ClInclude Include="src\Core\Log.h" />
+    <ClInclude Include="src\Scene\Mesh.h" />
+    <ClInclude Include="src\Scene\MeshLight.h" />
     <ClInclude Include="src\Renderer\Renderer3D.h" />
     <ClInclude Include="vendor\ImGuizmo\ImGuizmo.h" />
     <ClInclude Include="vendor\ImGui\imgui\backends\imgui_impl_sdl3.h" />

@@ -1,9 +1,9 @@
 #include "ScriptEngine.h"
-#include "BaseMesh.h"
-#include "Mesh.h"
-#include "MeshLight.h"
+#include "Scene/BaseMesh.h"
+#include "Scene/Mesh.h"
+#include "Scene/MeshLight.h"
 #include "EditorApp.h"
-#include <Utils/Log.h>
+#include <Core/Log.h>
 #include "Physics/PhysicsEngine.h"
 #include <glm/gtx/rotate_vector.hpp>
 

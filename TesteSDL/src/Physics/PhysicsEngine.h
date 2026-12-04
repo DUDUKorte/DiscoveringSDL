@@ -1,8 +1,8 @@
 #pragma once
 
 #include <Physics/BoundingBox.h>
-#include <EditorCore/BaseMesh.h>
-#include <Renderer/Camera.h>
+#include <Scene/BaseMesh.h>
+#include <Renderer/Pipeline/Camera.h>
 
 struct WindowProperties;
 

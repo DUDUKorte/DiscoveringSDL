@@ -1,9 +1,9 @@
 #include <algorithm>
 
-#include "EditorCore/BaseMesh.h"
+#include "BaseMesh.h"
 #include <nlohmann/json.hpp>
 
-#include "EditorCore/ScriptEngine.h"
+#include "Scripting/ScriptEngine.h"
 
 BaseMesh::~BaseMesh()
 {

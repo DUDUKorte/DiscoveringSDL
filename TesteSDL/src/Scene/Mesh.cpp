@@ -1,6 +1,6 @@
-#include "EditorCore/Mesh.h"
+#include "Mesh.h"
 #include "EditorApp.h"
-#include "Utils/Log.h"
+#include "Core/Log.h"
 
 Mesh::Mesh(const std::string& name, glm::vec3 firstVertex, std::vector<glm::vec3> v) {
 	

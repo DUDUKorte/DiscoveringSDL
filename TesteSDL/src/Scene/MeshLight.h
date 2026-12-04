@@ -1,5 +1,5 @@
 #pragma once
-#include "EditorCore/Mesh.h"
+#include "Mesh.h"
 
 enum LightType { DirectionalLight = 0, SceneLight = 1};
 

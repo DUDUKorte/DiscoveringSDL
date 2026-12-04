@@ -3,14 +3,17 @@
 #include <vector>
 #include <imgui.h>
 
-#include "Utils/LeandroMath.h"
-#include "EditorCore/BaseMesh.h"
-#include "EditorCore/Mesh.h"
-#include "EditorCore/MeshLight.h"
-#include "EditorCore/ScriptEngine.h"
+#include <Platform/Window.h>
+
+#include "Core/LeandroMath.h"
+#include "Scene/BaseMesh.h"
+#include "Scene/Mesh.h"
+#include "Scene/MeshLight.h"
+#include "Scripting/ScriptEngine.h"
 
 #include "imgui_impl_sdlgpu3.h"
 #include "imgui_impl_sdlrenderer3.h"
+#include "Renderer/RHI/GPUDevice.h"
 
 #ifndef LeandroColor
 #define LeandroColor(r, g, b, a) \
@@ -103,12 +106,12 @@ private:
 	//SDL_Renderer* m_Renderer = nullptr;
 
 	WindowProperties m_WindowProperties;
+	LE::Window* m_Window = nullptr;
+	LE::GPUDevice* m_GPUDevice = nullptr;
 	Camera* m_Camera = nullptr;
 	
 	SDL_GPUTransferBuffer* m_TransferBuffer = nullptr;
 	SDL_GPUTexture* m_Buffer = nullptr;
-	std::vector<uint32_t>* m_FrameBuffer = new std::vector<uint32_t>(m_WindowProperties.Width * m_WindowProperties.Height);
-	std::vector<float>* m_ZBuffer = new std::vector<float>(m_WindowProperties.Width * m_WindowProperties.Height);
 
 	// Estado do editor
 	EEditMode m_CurrentMode = Selection;
