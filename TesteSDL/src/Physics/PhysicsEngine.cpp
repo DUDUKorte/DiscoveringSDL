@@ -1,7 +1,7 @@
 #include "PhysicsEngine.h"
 #include <CoreEditor.h>
 
-#include "Renderer/Pipeline/Renderer3D.h"
+#include "Renderer/Renderer3D.h"
 #include "Core/Log.h"
 
 void PhysicsEngine::UpdateAndCheckCollision(const std::vector<BaseMesh*>& meshList)
@@ -147,7 +147,7 @@ RaycastHit PhysicsEngine::Raycast(glm::vec3 origin, glm::vec3 direction, float m
 	}
 	
 	if (drawDebug) {
-		DrawRayDebug(origin, direction, maxDist, raycastResult, EditorApp::Get()->GetCamera(), Renderer3D::UsePerspective);
+		DrawRayDebug(origin, direction, maxDist, raycastResult, EditorApp::Get()->GetCamera(), LE::Renderer3D::UsePerspective);
 	}
 	
 	return raycastResult;

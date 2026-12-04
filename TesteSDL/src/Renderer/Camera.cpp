@@ -1,6 +1,7 @@
 #include "Camera.h"
+#include <Platform/Window.h>
 
-Camera::Camera(float nearP, float farP, float FOV, bool perspective, const WindowProperties& window)
+Camera::Camera(float nearP, float farP, float FOV, bool perspective, const LE::WindowProperties& window)
 	: m_Near(nearP), m_Far(farP), m_FOV(FOV), m_Perspective(perspective), m_Window(window)
 {
 	RecalculateViewMatrix();

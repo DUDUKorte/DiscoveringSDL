@@ -6,6 +6,7 @@
 #include <Core/Log.h>
 #include "Physics/PhysicsEngine.h"
 #include <glm/gtx/rotate_vector.hpp>
+#include <Assets/AssetManager.h>
 
 sol::state ScriptEngine::m_Lua;
 
@@ -18,7 +19,7 @@ void ScriptEngine::Shutdown() {
 }
 
 bool ScriptEngine::LoadMeshScript(BaseMesh* mesh, const std::string& filepath) {
-	std::string relPath = EditorApp::ToRelativeAssetPath(filepath);
+	std::string relPath = LE::AssetManager::ToRelativeAssetPath(filepath);
 
 	if (relPath.empty()) return false;
 

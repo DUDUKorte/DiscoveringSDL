@@ -13,7 +13,7 @@
 
 #include "imgui_impl_sdlgpu3.h"
 #include "imgui_impl_sdlrenderer3.h"
-#include "Renderer/RHI/GPUDevice.h"
+#include "Renderer/GraphicsContext.h"
 
 #ifndef LeandroColor
 #define LeandroColor(r, g, b, a) \
@@ -24,17 +24,6 @@
 #endif
 
 enum EEditMode { Selection = 0, CreatePoly, MovePoly, ScalePoly, RotatePoly, Navigation };
-enum EGizmoState { GIZMO_NONE, GIZMO_HOVER_X, GIZMO_HOVER_Y, GIZMO_HOVER_CENTER, GIZMO_HOVER_ROT };
-
-typedef struct WindowProperties {
-	int Width = 1280;
-	int Height = 720;
-	SDL_Window* Window = nullptr;
-	SDL_Renderer* Renderer = nullptr;
-	SDL_GPUDevice* GPUDevice = nullptr;
-	glm::vec3 CameraPos = { 0.0f, 0.0f, 0.0f };
-	glm::vec2 CameraRot = { 0.0f, 0.0f };
-} WindowProperties;
 
 class Camera;
 
@@ -48,10 +37,10 @@ public:
 	SDL_AppResult UpdateAndRender();
 	void Shutdown() const;
 
-	inline int GetWidth() const { return m_WindowProperties.Width; }
-	inline int GetHeight() const { return m_WindowProperties.Height; }
+	// TODO: Remover isso dps
+	inline int GetWidth() const { return m_Window->GetWidth(); }
+	inline int GetHeight() const { return m_Window->GetHeight(); }
 	inline bool GetGameStarted() const { return m_GameStarted; }
-	inline WindowProperties& GetWindowProperties() { return m_WindowProperties; }
 	inline Camera* GetCamera() const { return m_Camera; }
 	
 	inline static glm::vec3& GetBGColor() { return m_BgColor; }
@@ -63,33 +52,21 @@ public:
 	void PlaySound(const char* filepath, float gain = 0.5f);
 	void SetHideCursor(bool hide) const;
 	void RestartGame();
-	static std::string ToRelativeAssetPath(const std::string& rawPath);
 
 	static bool GetIsKeyPressed(SDL_Scancode ScanCode);
 	
 	inline static std::vector<BaseMesh*>& GetMeshList() { return m_GlobalMeshes; }
 	inline static std::vector<MeshLight*>& GetLightList() { return m_GlobalMeshLights; }
 
-	// VARIÁVEL GLOBAL APENAS PARA TESTES
-	//Mesh* cubinho = new Mesh("cubinho");
-	//Mesh* macaquinho = new Mesh("Monkey");
-	//MeshLight* sun = new MeshLight("sun");
-
 	static EditorApp* m_Instance;
 	static glm::vec3 m_BgColor;
 
 private:
 	void RenderUI();
-	static void SetupCustomEditorStyle(float main_scale);
 	void ProcessMouseMotion(const SDL_Event* event);
 	BaseMesh* GetActiveMesh() const;
 	void OnChangeMode(EEditMode new_mode);
 	void OnDestroySelectedMesh();
-
-	static std::string OpenObjFileDialog(SDL_Window* window);
-	static std::string OpenLuaFileDialog(SDL_Window* window);
-	static std::string OpenSaveProjectDialog(SDL_Window* window);
-	static std::string OpenLoadProjectDialog(SDL_Window* window);
 
 	// Game related 
 	void EventBeginPlay(bool saveCache);
@@ -105,23 +82,13 @@ private:
 	//SDL_Window* m_Window = nullptr;
 	//SDL_Renderer* m_Renderer = nullptr;
 
-	WindowProperties m_WindowProperties;
 	LE::Window* m_Window = nullptr;
-	LE::GPUDevice* m_GPUDevice = nullptr;
+	LE::GraphicsContext* m_GraphicsContext = nullptr;
 	Camera* m_Camera = nullptr;
-	
-	SDL_GPUTransferBuffer* m_TransferBuffer = nullptr;
-	SDL_GPUTexture* m_Buffer = nullptr;
 
 	// Estado do editor
 	EEditMode m_CurrentMode = Selection;
 	EEditMode m_LastMode = Selection;
-	EGizmoState m_CurrentGizmoState = GIZMO_NONE;
-	EGizmoState m_ActiveGizmoState = GIZMO_NONE;
-
-	float m_MoveMeshSpeed = 0.1f;
-	float m_ScaleMeshSpeed = 0.01f;
-	float m_RotateMeshSpeed = 0.01f;
 
 	ImVec4 m_ClearColor = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
 
@@ -144,8 +111,6 @@ private:
 	static std::vector<MeshLight*> m_GlobalMeshLights;
 	int m_CurrentMesh = -1;
 	int m_CurrentSubMesh = -1;
-	int m_CustomPolyFaces = 4;
-	int m_CustomPolySize = 10;
 	bool m_AltDuplicated = false;
 
 	// Audio

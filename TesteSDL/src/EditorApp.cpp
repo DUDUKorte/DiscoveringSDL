@@ -1,6 +1,6 @@
 #include "EditorApp.h"
-#include "Renderer/Pipeline/Renderer3D.h"
-#include "Renderer/Pipeline/Camera.h"
+#include "Renderer/Renderer3D.h"
+#include "Renderer/Camera.h"
 #include "Core/Log.h"
 
 #include <Physics/PhysicsEngine.h>
@@ -16,17 +16,7 @@
 
 #include "ImGuizmo.h"
 #include "imgui_impl_sdl3.h"
-
-// Pra usar o bglh de carregar o .obj
-#ifdef _WIN32
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#include <commdlg.h>
-#endif
-
-#include <filesystem>
+#include <Assets/AssetManager.h>
 
 EditorApp* EditorApp::m_Instance = nullptr;
 glm::vec3 EditorApp::m_BgColor = {0.2f, 0.2f, 0.2f};
@@ -64,41 +54,19 @@ SDL_AppResult EditorApp::Init()
 	m_Window->Show();
 
 	// renderer
-	m_GPUDevice = new LE::GPUDevice();
-	if (!m_GPUDevice->Init(m_Window)) {
+	m_GraphicsContext = new LE::GraphicsContext();
+	if (!m_GraphicsContext->Init(m_Window)) {
 		return SDL_APP_FAILURE;
 	}
-	m_WindowProperties.GPUDevice = (SDL_GPUDevice*)m_GPUDevice->GetBackendGPU();
 
 	// Window
-	m_Window->InitImGui(m_GPUDevice);
-	
-	//SDL_GetWindowSizeInPixels(m_WindowProperties.Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
-	m_WindowProperties.Width = m_Window->GetWidth();
-	m_WindowProperties.Height = m_Window->GetHeight();
-
-	// Inicializa o buffer
-	SDL_GPUTextureCreateInfo textInfo = {};
-	textInfo.height = m_WindowProperties.Height;
-	textInfo.width = m_WindowProperties.Width;
-	textInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-	textInfo.type = SDL_GPU_TEXTURETYPE_2D;
-	textInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-	textInfo.layer_count_or_depth = 1;
-	textInfo.num_levels = 1;
-	m_Buffer = SDL_CreateGPUTexture(m_WindowProperties.GPUDevice, &textInfo);
-	//m_Buffer = SDL_CreateTexture(m_WindowProperties.Renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, m_WindowProperties.Width, m_WindowProperties.Height);
-	
-	SDL_GPUTransferBufferCreateInfo transferInfo = {};
-	transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-	transferInfo.size = static_cast<size_t>(m_WindowProperties.Width) * m_WindowProperties.Height * sizeof(uint32_t);
-	m_TransferBuffer = SDL_CreateGPUTransferBuffer(m_WindowProperties.GPUDevice, &transferInfo);
+	m_Window->InitImGui(m_GraphicsContext);
 
 	// CAMERA! mudar variáveis se ficar mt ruim
-	m_Camera = new Camera(0.1f, 100000.0f, 60.0f, Renderer3D::UsePerspective, m_WindowProperties);
+	m_Camera = new Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective, m_Window->GetWindowProperties());
 
 	// Seta as variáveis do renderer
-	Renderer3D::Init(&m_WindowProperties, &m_GlobalMeshLights, m_Camera);
+	LE::Renderer3D::Init(m_GraphicsContext, m_Camera, &m_GlobalMeshLights);
 
 	m_BgColor = {0.2f, 0.2f, 0.2f};
 
@@ -119,25 +87,14 @@ SDL_AppResult EditorApp::Init()
 ///////////////////////////////////////////////////////////
 void EditorApp::Shutdown() const
 {
-	// [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
-	ImGui_ImplSDLGPU3_Shutdown();
-	//ImGui_ImplSDLRenderer3_Shutdown();
-	ImGui_ImplSDL3_Shutdown();
-	ImGui::DestroyContext();
+	m_Window->Shutdown();
 
 	for (SDL_AudioStream* a : m_AudioStreams) {
 		SDL_DestroyAudioStream(a);
 	}
-	if (m_Buffer) {
-		SDL_ReleaseGPUTexture(m_WindowProperties.GPUDevice, m_Buffer);
-	}
-	if (m_TransferBuffer) {
-		SDL_ReleaseGPUTransferBuffer(m_WindowProperties.GPUDevice, m_TransferBuffer);
-	}
 
-	//SDL_DestroyRenderer(m_WindowProperties.Renderer);
-	SDL_ReleaseWindowFromGPUDevice(m_WindowProperties.GPUDevice, m_WindowProperties.Window);
-	SDL_DestroyGPUDevice(m_WindowProperties.GPUDevice);
+	m_GraphicsContext->Shutdown();
+
 	SDL_Quit();
 }
 ///////////////////////////////////////////////////////////
@@ -185,31 +142,8 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 		return SDL_APP_SUCCESS;
 	}
 	else if (event->type == SDL_EVENT_WINDOW_RESIZED) {
-		SDL_GetWindowSize(m_WindowProperties.Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
-		//SDL_GPUTexture* markForDelete = m_Buffer;
-		//m_Buffer = SDL_CreateTexture(m_WindowProperties.Renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_STREAMING, m_WindowProperties.Width, m_WindowProperties.Height);
-		
-		SDL_ReleaseGPUTexture(m_WindowProperties.GPUDevice, m_Buffer);
-		SDL_ReleaseGPUTransferBuffer(m_WindowProperties.GPUDevice, m_TransferBuffer);
-		
-		// Inicializa o buffer
-		SDL_GPUTextureCreateInfo textInfo = {};
-		textInfo.height = m_WindowProperties.Height;
-		textInfo.width = m_WindowProperties.Width;
-		textInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-		textInfo.type = SDL_GPU_TEXTURETYPE_2D;
-		textInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-		textInfo.layer_count_or_depth = 1;
-		textInfo.num_levels = 1;
-		m_Buffer = SDL_CreateGPUTexture(m_WindowProperties.GPUDevice, &textInfo);
-
-		SDL_GPUTransferBufferCreateInfo transferInfo = {};
-		transferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-		transferInfo.size = m_WindowProperties.Width * m_WindowProperties.Height * sizeof(uint32_t);
-		m_TransferBuffer = SDL_CreateGPUTransferBuffer(m_WindowProperties.GPUDevice, &transferInfo);
-		
-		Renderer3D::UpdateResize();
-		//SDL_DestroyGPUTexture(markForDelete);
+		m_Window->UpdateSize();		
+		LE::Renderer3D::UpdateResize();
 	}
 
 	// Se o comando for absorvido pela UI, ignora os outros comandos
@@ -314,7 +248,7 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 				m_bRMB = false;
 				SetHideCursor(false);
 				// reseta o mouse pro centro da tela
-				SDL_WarpMouseInWindow(m_WindowProperties.Window, m_WindowProperties.Width / 2.0f, m_WindowProperties.Height / 2.0f);
+				m_Window->WarpMouseToCenter();
 				OnChangeMode(m_LastMode);
 			}
 		}
@@ -327,7 +261,7 @@ SDL_AppResult EditorApp::ProcessEvent(SDL_Event* event)
 	else if (event->type == SDL_EVENT_MOUSE_WHEEL) {
 		SDL_MouseWheelEvent e = event->wheel;
 		if (m_bRMB) {
-			if (Renderer3D::UsePerspective) {
+			if (LE::Renderer3D::UsePerspective) {
 				m_CameraSpeed += 0.1f * e.y;
 				m_CameraSpeed = glm::clamp(m_CameraSpeed, 0.1f, 10.0f);
 			}
@@ -354,7 +288,6 @@ void EditorApp::ProcessMouseMotion(const SDL_Event* event)
 	if (m_bRMB && m_Camera) {
 		glm::vec2 newRot = m_Camera->GetRot() + glm::vec2(-event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
 		m_Camera->SetRot(newRot);
-		m_WindowProperties.CameraRot = m_Camera->GetRot();
 	}
 
 	// Aqui é quando tá segurando o botão esquerdo do mouse
@@ -388,22 +321,9 @@ SDL_AppResult EditorApp::UpdateAndRender()
 		moveDir.y += static_cast<float>(GetIsKeyPressed(SDL_SCANCODE_Q) - GetIsKeyPressed(SDL_SCANCODE_E));
 
 		m_Camera->SetPos(m_Camera->GetPos() + moveDir * speed);
-		m_WindowProperties.CameraPos = m_Camera->GetPos();
 	}
 
-	/* IMGUI */
-	if (SDL_GetWindowFlags(m_WindowProperties.Window) & SDL_WINDOW_MINIMIZED)
-	{
-		SDL_Delay(10);
-		return SDL_APP_CONTINUE;
-	}
-
-	// Start the Dear ImGui frame
-	ImGuiIO& io = ImGui::GetIO();
-	ImGui_ImplSDLGPU3_NewFrame();
-	ImGui_ImplSDL3_NewFrame();
-	ImGui::NewFrame();
-	ImGuizmo::BeginFrame();
+	m_Window->BeginImGui();
 
 	// Desenhar o gizmo aqui
 	BaseMesh* activeMesh = GetActiveMesh();
@@ -488,7 +408,8 @@ SDL_AppResult EditorApp::UpdateAndRender()
 				std::erase(m_GlobalMeshLights, static_cast<MeshLight*>(m));
 			}
 			if (m->GetType() == MeshTypes::Type3D) {
-				SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(m)->GetGPUBuffer());
+				LE::Renderer3D::ReleaseMeshGPU((Mesh&)*m);
+				//SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(m)->GetGPUBuffer());
 			}
 			m_GlobalMeshes.erase(m_GlobalMeshes.begin() + i);
 			delete m;
@@ -514,7 +435,7 @@ SDL_AppResult EditorApp::UpdateAndRender()
 	// Atualiza a collisionEngine
 	PhysicsEngine::UpdateAndCheckCollision(m_GlobalMeshes);
 	if (!m_GameStarted || (m_GameSimulate && m_GameStarted)) {
-		PhysicsEngine::DrawDebugBoxes(m_GlobalMeshes, GetCamera(), Renderer3D::UsePerspective);
+		PhysicsEngine::DrawDebugBoxes(m_GlobalMeshes, GetCamera(), LE::Renderer3D::UsePerspective);
 	}
 	
 	// Roda a física
@@ -528,66 +449,28 @@ SDL_AppResult EditorApp::UpdateAndRender()
 
 	ImGui::Render();
 
-	// isso aqui é bascimanete como se fosse o ImGui NewFrame, mas aseria tipo o Renderer3D::NewFrame()
-	// mas sme fazer essa função NewFrame()
-	SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(m_WindowProperties.GPUDevice);
-	SDL_GPUTexture* swapChainTexture = nullptr;
-	SDL_GPURenderPass* renderPass3D = nullptr; // tem que ser atribuido se for hardware renderer!!!
-	SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer, m_WindowProperties.Window, &swapChainTexture, nullptr, nullptr);
-
-	// se tiver minimizada (ou só dar erro aklsdhjksdfjgh)
-	if (swapChainTexture == nullptr) {
-		SDL_SubmitGPUCommandBuffer(commandBuffer);
-		return SDL_APP_CONTINUE;
+	if (!m_GraphicsContext->BeginFrame()) {
+		return SDL_APP_CONTINUE; // ou failure, n sei
 	}
-	// limpa a tela com bgColor
-	SDL_GPUColorTargetInfo colorTarget = {};
-	colorTarget.texture = swapChainTexture;
-	colorTarget.clear_color = { m_BgColor.x, m_BgColor.y, m_BgColor.z, 1.0f };
-	colorTarget.load_op = SDL_GPU_LOADOP_CLEAR;
-	colorTarget.store_op = SDL_GPU_STOREOP_STORE;
 
-	// limpa o zbuffer
-	SDL_GPUDepthStencilTargetInfo depthTarget = {};
-	depthTarget.texture = Renderer3D::DepthTexture;
-	depthTarget.clear_depth = 1.0f;
-	depthTarget.load_op = SDL_GPU_LOADOP_CLEAR;
-	depthTarget.store_op = SDL_GPU_STOREOP_DONT_CARE;
-
-	// abre o renderPass, vincula o pipelline e aí desenha oq quiser (no caso, as meshes)
-	renderPass3D = SDL_BeginGPURenderPass(commandBuffer, &colorTarget, 1, &depthTarget);
-	SDL_BindGPUGraphicsPipeline(renderPass3D, Renderer3D::DefaultPipeline);
+	// Renderer3D:
+	LE::Renderer3D::BeginScene(m_BgColor);
 
 	// Draw polygons
 	for (BaseMesh* m : m_GlobalMeshes) {
 		// Desnha 3D!!!!
 		if (m->GetType() != MeshTypes::Type2D && !(m->GetHiddenInGame() && m_GameStarted && !m_GameSimulate)) {
-			Renderer3D::DrawMeshGPU(static_cast<Mesh&>(*(m)), commandBuffer, renderPass3D);
+			LE::Renderer3D::DrawMesh((Mesh&)*m);
+			//Renderer3D::DrawMeshGPU(static_cast<Mesh&>(*(m)), m_GraphicsContext->GetCommandBuffer(), renderPass3D);
 		}
 	}
-	
-	// SEMPRE Fechar o render pass 3D aqui
-	SDL_EndGPURenderPass(renderPass3D);
 
-	// último render pass pra desenhar a imgui por cima
-	ImGui_ImplSDLGPU3_PrepareDrawData(ImGui::GetDrawData(), commandBuffer);
-	SDL_GPUColorTargetInfo colorTargInfo = {};
-	colorTargInfo.texture = swapChainTexture;
-	colorTargInfo.load_op = SDL_GPU_LOADOP_LOAD; // deixa esse como LAOD, se colcoar CLEAR ele vai apagar o fundo pra desenhar o ImGui
-	colorTargInfo.store_op = SDL_GPU_STOREOP_STORE;
+	LE::Renderer3D::EndScene();
 
-	// renderiza o imgui por cima de tudo
-	SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(commandBuffer, &colorTargInfo, 1, nullptr);
-	ImGui_ImplSDLGPU3_RenderDrawData(ImGui::GetDrawData(), commandBuffer, renderPass);
-	SDL_EndGPURenderPass(renderPass);
+	// imgui vai sair da window no futuro
+	m_Window->EndImGui(m_GraphicsContext);
 
-	// Manda a GPU executar tudo
-	SDL_SubmitGPUCommandBuffer(commandBuffer);
-
-	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
-		ImGui::UpdatePlatformWindows();
-		ImGui::RenderPlatformWindowsDefault();
-	}
+	m_GraphicsContext->EndFrame();
 
 	return SDL_APP_CONTINUE;
 }
@@ -684,7 +567,7 @@ void EditorApp::RenderUI()
 	}
 
 	if (ImGui::Button("Import .OBJ")) {
-		std::string selectedPath = OpenObjFileDialog(m_WindowProperties.Window);
+		std::string selectedPath = LE::AssetManager::OpenObjFileDialog();
 
 		if (!selectedPath.empty()) {
 			std::string meshName = std::filesystem::path(selectedPath).stem().string();
@@ -764,16 +647,16 @@ void EditorApp::RenderUI()
 
 	ImGui::SeparatorText("Renderer Options");
 	const char* algorithms[] = { "Constant", "Gouraud", "Phong", "FastPhong"};
-	int currentAlgo = static_cast<int>(Renderer3D::LightAlgorithm);
+	int currentAlgo = static_cast<int>(LE::Renderer3D::LightAlgorithm);
 
 	if (ImGui::Combo("Light Algorithm", &currentAlgo, algorithms, IM_ARRAYSIZE(algorithms))) {
-		Renderer3D::LightAlgorithm = static_cast<LightAlgorithms>(currentAlgo);
+		LE::Renderer3D::LightAlgorithm = static_cast<LE::LightAlgorithms>(currentAlgo);
 	}
 
-	ImGui::Checkbox("Wireframe Mode", &Renderer3D::WireframeMode);
-	if (ImGui::Checkbox("Perspective", &Renderer3D::UsePerspective)) {
+	ImGui::Checkbox("Wireframe Mode", &LE::Renderer3D::WireframeMode);
+	if (ImGui::Checkbox("Perspective", &LE::Renderer3D::UsePerspective)) {
 		if (m_Camera) {
-			m_Camera->SetPerspective(Renderer3D::UsePerspective);
+			m_Camera->SetPerspective(LE::Renderer3D::UsePerspective);
 		}
 	}
 	
@@ -865,7 +748,7 @@ void EditorApp::RenderUI()
 				if (selectedMesh->GetType() == MeshTypes::Type3D) {
 					ImGui::Text("OBJ Path: %s", mesh3D->GetObj().c_str());
 					if (ImGui::Button("Change .OBJ Model")) {
-						std::string newObj = OpenObjFileDialog(m_WindowProperties.Window);
+						std::string newObj = LE::AssetManager::OpenObjFileDialog();
 						if (!newObj.empty()) {
 							// é mais fácil criar uma mesh nova e substituir do q tentar limpar a bagunça q virou essa Mesh3D
 							Mesh* newMesh3D = new Mesh(mesh3D->GetName());
@@ -961,7 +844,7 @@ void EditorApp::RenderUI()
 			}
 
 			if (ImGui::Button("Assign .LUA")) {
-				std::string luaPath = OpenLuaFileDialog(m_WindowProperties.Window);
+				std::string luaPath = LE::AssetManager::OpenLuaFileDialog();
 				if (!luaPath.empty()) {
 					if (ScriptEngine::LoadMeshScript(selectedMesh, luaPath)) {
 						selectedMesh->GetTickEnabled() = true;
@@ -1044,7 +927,8 @@ void EditorApp::OnDestroySelectedMesh()
 			m_GlobalMeshLights.erase(it);
 		}
 		if (markForDelete->GetType() == MeshTypes::Type3D) {
-			SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(markForDelete)->GetGPUBuffer());
+			LE::Renderer3D::ReleaseMeshGPU((Mesh&)*markForDelete);
+			//SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(markForDelete)->GetGPUBuffer());
 		}
 
 		m_GlobalMeshes.erase(m_GlobalMeshes.begin() + m_CurrentMesh);
@@ -1065,7 +949,6 @@ void EditorApp::OnDestroySelectedMesh()
 		parent->removeSubMesh(m_CurrentSubMesh);
 
 		m_CurrentSubMesh = -1;
-		m_ActiveGizmoState = GIZMO_NONE;
 		LE_INFO("Submesh destroyed!");
 	}
 }
@@ -1073,7 +956,7 @@ void EditorApp::OnDestroySelectedMesh()
 
 void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 {
-	path = ToRelativeAssetPath(path);
+	path = LE::AssetManager::ToRelativeAssetPath(path);
 	if (path.empty()) {
 		return;
 	}
@@ -1237,7 +1120,7 @@ void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 	mesh->GetBoundingBox().localMax = maxV;
 
 	// Para poder utilizar a mesh no renderer de hardware
-	Renderer3D::UploadMeshToGPU(*mesh);
+	LE::Renderer3D::UploadMeshToGPU(*mesh);
 
 	file.close();
 }
@@ -1300,7 +1183,7 @@ void EditorApp::PlaySound(const char* filepath, float gain)
 
 void EditorApp::SetHideCursor(bool hide) const
 {
-	SDL_SetWindowRelativeMouseMode(m_WindowProperties.Window, hide);
+	m_Window->SetRelativeMouseMode(hide);
 }
 
 bool EditorApp::GetIsKeyPressed(SDL_Scancode ScanCode)
@@ -1310,146 +1193,7 @@ bool EditorApp::GetIsKeyPressed(SDL_Scancode ScanCode)
 	return keystate[ScanCode];
 }
 
-std::string EditorApp::OpenObjFileDialog(SDL_Window* window) // https://winprog.org/tutorial/app_two.html
-{
-#ifdef _WIN32
-	char filePath[MAX_PATH] = { };
 
-	OPENFILENAMEA ofn;
-	ZeroMemory(&ofn, sizeof(ofn));
-	ofn.lStructSize = sizeof(ofn);
-	ofn.hwndOwner = nullptr;
-	ofn.lpstrFile = filePath;
-	ofn.nMaxFile = sizeof(filePath);
-	// Filtro: Nome exibido \0 Extensão \0
-	ofn.lpstrFilter = "Wavefront OBJ (*.obj)\0*.obj\0Todos os Arquivos (*.*)\0*.*\0";
-	ofn.nFilterIndex = 1;
-	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-
-	if (GetOpenFileNameA(&ofn) == TRUE)
-	{
-		return ToRelativeAssetPath(ofn.lpstrFile);
-	}
-#endif
-	return ""; // se cancelar
-}
-
-std::string EditorApp::OpenLuaFileDialog(SDL_Window* window) // https://winprog.org/tutorial/app_two.html
-{
-#ifdef _WIN32
-	char filePath[MAX_PATH] = { };
-
-	OPENFILENAMEA ofn;
-	ZeroMemory(&ofn, sizeof(ofn));
-	ofn.lStructSize = sizeof(ofn);
-	ofn.hwndOwner = nullptr;
-	ofn.lpstrFile = filePath;
-	ofn.nMaxFile = sizeof(filePath);
-	// Filtro: Nome exibido \0 Extensão \0
-	ofn.lpstrFilter = "Lua Script (*.lua)\0*.lua\0Todos os Arquivos (*.*)\0*.*\0";
-	ofn.nFilterIndex = 1;
-	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-
-	if (GetOpenFileNameA(&ofn) == TRUE)
-	{
-		return ToRelativeAssetPath(ofn.lpstrFile);
-	}
-#endif
-	return ""; // se cancelar
-}
-
-std::string EditorApp::OpenSaveProjectDialog(SDL_Window* window) { //https://winprog.org/tutorial/app_two.html
-#ifdef _WIN32
-	
-	OPENFILENAMEA ofn;
-	CHAR szFile[MAX_PATH] = { 0 };
-	
-	ZeroMemory(&ofn, sizeof(OPENFILENAMEA));
-	ofn.lStructSize = sizeof(OPENFILENAMEA);
-	ofn.hwndOwner = nullptr;
-	ofn.lpstrFile = szFile;
-	ofn.nMaxFile = sizeof(szFile);
-	
-	ofn.lpstrFilter = "Project Files (*.leproj)\0*.leproj\0All files (*.*)\0*.*\0";
-	ofn.nFilterIndex = 1;
-	ofn.lpstrDefExt = "leproj";
-	
-	ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR;
-	if (GetSaveFileNameA(&ofn) == TRUE) {
-		return std::string(ofn.lpstrFile);
-	}
-	
-#endif
-	return ""; // se cancelar
-}
-
-std::string EditorApp::OpenLoadProjectDialog(SDL_Window* window) {
-#ifdef _WIN32
-	char filePath[MAX_PATH] = { };
-
-	OPENFILENAMEA ofn;
-	ZeroMemory(&ofn, sizeof(ofn));
-	ofn.lStructSize = sizeof(ofn);
-	ofn.hwndOwner = nullptr;
-	ofn.lpstrFile = filePath;
-	ofn.nMaxFile = sizeof(filePath);
-	// Filtro: Nome exibido \0 Extensão \0
-	ofn.lpstrFilter = "Project Files (*.leproj)\0*.leproj\0All files (*.*)\0*.*\0";
-	ofn.nFilterIndex = 1;
-	ofn.lpstrDefExt = "leproj";
-	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
-
-	if (GetOpenFileNameA(&ofn) == TRUE)
-	{
-		return std::string(ofn.lpstrFile);
-	}
-#endif
-	return ""; // se cancelar
-}
-
-std::string EditorApp::ToRelativeAssetPath(const std::string& rawPath)
-{
-	if (rawPath.empty() || rawPath == "None") return "";
-
-	std::error_code ec;
-	std::filesystem::path cwd = std::filesystem::current_path(ec);
-	std::filesystem::path assetsDir = std::filesystem::weakly_canonical(cwd / "Assets", ec);
-	std::filesystem::path targetPath = std::filesystem::weakly_canonical(rawPath, ec);
-
-	if (!ec) {
-		std::filesystem::path rel = std::filesystem::relative(targetPath, assetsDir, ec);
-		if (!ec && !rel.empty() && rel != "." && *rel.begin() != "..") {
-			return "./Assets/" + rel.generic_string();
-		}
-	}
-
-	std::string normalized = rawPath;
-	std::replace(normalized.begin(), normalized.end(), '\\', '/');
-
-	std::string lower = normalized;
-	for (char& c : lower) {
-		if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-	}
-
-	size_t pos = lower.rfind("/assets/");
-	std::string subPath;
-	if (pos != std::string::npos) {
-		subPath = normalized.substr(pos + 8);
-	}
-	else if (lower.rfind("assets/", 0) == 0) {
-		subPath = normalized.substr(7);
-	}
-
-	if (!subPath.empty() && subPath.find("..") == std::string::npos) {
-		std::string candidate = "./Assets/" + subPath;
-		if (std::filesystem::exists(candidate, ec)) {
-			return candidate;
-		}
-	}
-
-	LE_CORE_ERROR("Arquivo recusado (precisa estar dentro de ./Assets): " + rawPath + " | CWD atual: " + cwd.string());
-	return "";
-}
 
 ///////////////////////////////////////////////////////////
 //////////////////////BEGIN PLAY///////////////////////////
@@ -1509,7 +1253,7 @@ void EditorApp::ClearScene()
 	// primeiro apaga tudo
 	for (BaseMesh* m : m_GlobalMeshes) {
 		if (m->GetType() == MeshTypes::Type3D) {
-			SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(m)->GetGPUBuffer());
+			LE::Renderer3D::ReleaseMeshGPU((Mesh&)*m);
 		}
 		delete m;
 	}
@@ -1520,7 +1264,7 @@ void EditorApp::ClearScene()
 }
 
 void EditorApp::SaveProject() {
-	std::string path = OpenSaveProjectDialog(m_WindowProperties.Window);
+	std::string path = LE::AssetManager::OpenSaveProjectDialog();
 	if (path.empty()) { return; }
 	
 	std::vector<std::string> splitPath = split(path, '\\');
@@ -1549,7 +1293,7 @@ void EditorApp::SaveProject() {
 }
 
 void EditorApp::LoadProject() {
-	std::string path = OpenLoadProjectDialog(m_WindowProperties.Window);
+	std::string path = LE::AssetManager::OpenLoadProjectDialog();
 	if (path.empty()) { return; }
 	ClearScene();
 	

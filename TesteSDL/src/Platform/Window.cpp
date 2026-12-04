@@ -2,7 +2,7 @@
 
 #include <Core/Log.h>
 #include <SDL3/SDL.h>
-#include <Renderer/RHI/GPUDevice.h>
+#include <Renderer/GraphicsContext.h>
 
 #include <imgui.h>
 #include <ImGuizmo.h>
@@ -39,13 +39,22 @@ int LE::Window::Init()
 	return 1;
 }
 
+void LE::Window::Shutdown()
+{
+	// [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
+	ImGui_ImplSDLGPU3_Shutdown();
+	//ImGui_ImplSDLRenderer3_Shutdown();
+	ImGui_ImplSDL3_Shutdown();
+	ImGui::DestroyContext();
+}
+
 void LE::Window::Show()
 {
 	SDL_SetWindowPosition(static_cast<SDL_Window*>(m_Window), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 	SDL_ShowWindow(static_cast<SDL_Window*>(m_Window));
 }
 
-void LE::Window::InitImGui(LE::GPUDevice* gpuDevice)
+void LE::Window::InitImGui(GraphicsContext* context)
 {
 	float main_scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
 	
@@ -69,8 +78,8 @@ void LE::Window::InitImGui(LE::GPUDevice* gpuDevice)
 	// Setup Platform/Renderer backends
 	ImGui_ImplSDL3_InitForSDLGPU(static_cast<SDL_Window*>(m_Window));
 	ImGui_ImplSDLGPU3_InitInfo init_info = {};
-	init_info.Device = (SDL_GPUDevice*)gpuDevice->GetBackendGPU();
-	init_info.ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat((SDL_GPUDevice*)gpuDevice->GetBackendGPU(), static_cast<SDL_Window*>(m_Window));
+	init_info.Device = context->GetDevice();
+	init_info.ColorTargetFormat = SDL_GetGPUSwapchainTextureFormat(context->GetDevice(), static_cast<SDL_Window*>(m_Window));
 	init_info.MSAASamples = SDL_GPU_SAMPLECOUNT_1;                      // Only used in multi-viewports mode.
 	init_info.SwapchainComposition = SDL_GPU_SWAPCHAINCOMPOSITION_SDR;  // Only used in multi-viewports mode.
 	init_info.PresentMode = SDL_GPU_PRESENTMODE_VSYNC;
@@ -90,6 +99,62 @@ void LE::Window::InitImGui(LE::GPUDevice* gpuDevice)
 	LE_CORE_TRACE("Updating Window size...");
 	SDL_GetWindowSizeInPixels(static_cast<SDL_Window*>(m_Window), &m_WindowProperties.Width, &m_WindowProperties.Height);
 	LE_CORE_TRACE("WIDTH: " + std::to_string(m_WindowProperties.Width) + " | HEIGHT: " + std::to_string(m_WindowProperties.Height));
+}
+
+bool LE::Window::BeginImGui()
+{
+	/* IMGUI */
+	if (SDL_GetWindowFlags((SDL_Window*)m_Window) & SDL_WINDOW_MINIMIZED)
+	{
+		SDL_Delay(10);
+		return false;
+	}
+
+	// Start the Dear ImGui frame
+	ImGuiIO& io = ImGui::GetIO();
+	ImGui_ImplSDLGPU3_NewFrame();
+	ImGui_ImplSDL3_NewFrame();
+	ImGui::NewFrame();
+	ImGuizmo::BeginFrame();
+	
+	return true;
+}
+
+void LE::Window::EndImGui(GraphicsContext* context)
+{
+	ImGuiIO& io = ImGui::GetIO();
+
+	// último render pass pra desenhar a imgui por cima
+	ImGui_ImplSDLGPU3_PrepareDrawData(ImGui::GetDrawData(), context->GetCommandBuffer());
+	SDL_GPUColorTargetInfo colorTargInfo = {};
+	colorTargInfo.texture = context->GetSwapchainTexture();
+	colorTargInfo.load_op = SDL_GPU_LOADOP_LOAD; // deixa esse como LAOD, se colcoar CLEAR ele vai apagar o fundo pra desenhar o ImGui
+	colorTargInfo.store_op = SDL_GPU_STOREOP_STORE;
+
+	// renderiza o imgui por cima de tudo
+	SDL_GPURenderPass* renderPass = SDL_BeginGPURenderPass(context->GetCommandBuffer(), &colorTargInfo, 1, nullptr);
+	ImGui_ImplSDLGPU3_RenderDrawData(ImGui::GetDrawData(), context->GetCommandBuffer(), renderPass);
+	SDL_EndGPURenderPass(renderPass);
+
+	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+		ImGui::UpdatePlatformWindows();
+		ImGui::RenderPlatformWindowsDefault();
+	}
+}
+
+void LE::Window::UpdateSize()
+{
+	SDL_GetWindowSize((SDL_Window*)m_Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
+}
+
+void LE::Window::SetRelativeMouseMode(bool enabled)
+{
+	SDL_SetWindowRelativeMouseMode((SDL_Window*)m_Window, enabled);
+}
+
+void LE::Window::WarpMouseToCenter()
+{
+	SDL_WarpMouseInWindow((SDL_Window*)m_Window, m_WindowProperties.Width / 2.0f, m_WindowProperties.Height / 2.0f);
 }
 
 void LE::Window::SetupCustomEditorStyle(float main_scale) {
@@ -192,4 +257,6 @@ void LE::Window::SetupCustomEditorStyle(float main_scale) {
 	style.ScaleAllSizes(main_scale);
 	style.FontScaleDpi = main_scale;
 }
+
+
 

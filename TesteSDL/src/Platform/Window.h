@@ -8,7 +8,7 @@ namespace LE {
 		int Height = 720;
 	} WindowProperties;
 	
-	class GPUDevice;
+	class GraphicsContext;
 	class Window {
 	public:
 		Window(const WindowProperties& props = WindowProperties());
@@ -19,8 +19,10 @@ namespace LE {
 		void Show();
 
 		// TODO: Remover quando criar ImGUILayer separado
-		void InitImGui(GPUDevice* gpuDevice);
+		void InitImGui(GraphicsContext* context);
 		void ShutdownImGui();
+		bool BeginImGui();
+		void EndImGui(GraphicsContext* context);
 	
 		void UpdateSize();
 		void SetRelativeMouseMode(bool enabled);
@@ -30,12 +32,6 @@ namespace LE {
 		inline int GetHeight() const { return m_WindowProperties.Height; }
 		inline void* GetBackendWindow() const { return m_Window; }
 		inline WindowProperties& GetWindowProperties() { return m_WindowProperties; }
-
-		// TODO: Remover quado criar o FileDialogs
-		static std::string OpenObjFileDialog();
-		static std::string OpenLuaFileDialog();
-		static std::string OpenSaveProjectDialog();
-		static std::string OpenLoadProjectDialog();
 
 	private:
 		void SetupCustomEditorStyle(float main_scale);

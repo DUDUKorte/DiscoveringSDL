@@ -164,6 +164,8 @@
     <ClCompile Include="src\Core\Events.cpp" />
     <ClCompile Include="src\Core\LayerStack.cpp" />
     <ClCompile Include="src\Core\Timestep.h" />
+    <ClCompile Include="src\Renderer\GraphicsContext.cpp" />
+    <ClCompile Include="src\Renderer\ShaderCompiler.cpp" />
     <ClCompile Include="src\Scene\BaseMesh.cpp" />
     <ClCompile Include="src\EditorApp.cpp" />
     <ClCompile Include="src\Scripting\ScriptEngine.cpp" />
@@ -195,6 +197,7 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\Assets\AssetManager.h" />
     <ClInclude Include="src\Assets\Importer.h" />
     <ClInclude Include="src\Audio\AudioEngine.h" />
     <ClInclude Include="src\Core\Application.h" />

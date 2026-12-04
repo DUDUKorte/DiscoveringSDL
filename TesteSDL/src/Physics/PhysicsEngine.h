@@ -2,7 +2,7 @@
 
 #include <Physics/BoundingBox.h>
 #include <Scene/BaseMesh.h>
-#include <Renderer/Pipeline/Camera.h>
+#include <Renderer/Camera.h>
 
 struct WindowProperties;
 
