@@ -9,7 +9,6 @@
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
 #define MAX_LIGHTS 16
-#include <shaderc/shaderc.hpp>
 
 #ifndef LeandroColor
 #define LeandroColor(r, g, b, a) \
@@ -57,6 +56,7 @@ namespace LE {
 	public:
 		static void Init(GraphicsContext* context, Camera* camera, std::vector<MeshLight*>* lights);
 		static void CreateGPUPipeline();
+		static void Shutdown();
 
 		static void UpdateResize();
 
@@ -72,9 +72,7 @@ namespace LE {
 		static void ReleaseMeshGPU(Mesh& mesh);
 
 		static std::vector<MeshLight*>* SceneLights;
-		static WindowProperties* MainWindow;
 		static Camera* MainCamera;
-		static uint32_t DrawColor;
 		static glm::vec3 AmbientLight;
 		static LightAlgorithms LightAlgorithm;
 

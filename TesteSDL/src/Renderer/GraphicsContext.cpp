@@ -20,26 +20,11 @@ bool LE::GraphicsContext::Init(Window* window)
 
 	SDL_SetGPUSwapchainParameters(m_Device, (SDL_Window*)m_Window->GetBackendWindow(), SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_IMMEDIATE);
 	
-	
-	// Inicializa o buffer
-	SDL_GPUTextureCreateInfo textInfo = {};
-	textInfo.height = m_Window->GetHeight();
-	textInfo.width = m_Window->GetWidth();
-	textInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-	textInfo.type = SDL_GPU_TEXTURETYPE_2D;
-	textInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-	textInfo.layer_count_or_depth = 1;
-	textInfo.num_levels = 1;
-	m_SwapchainTexture = SDL_CreateGPUTexture(m_Device, &textInfo);
-	
 	return true;
 }
 
 void LE::GraphicsContext::Shutdown()
 {
-	if (m_SwapchainTexture) {
-		SDL_ReleaseGPUTexture(m_Device, m_SwapchainTexture);
-	}
 	//SDL_DestroyRenderer(m_WindowProperties.Renderer);
 	SDL_ReleaseWindowFromGPUDevice(m_Device, (SDL_Window*)m_Window->GetBackendWindow());
 	SDL_DestroyGPUDevice(m_Device);
@@ -65,5 +50,7 @@ void LE::GraphicsContext::EndFrame()
 {
 	// Manda a GPU executar tudo
 	SDL_SubmitGPUCommandBuffer(m_CommandBuffer);
+	m_CommandBuffer = nullptr;
+	m_SwapchainTexture = nullptr;
 }
 

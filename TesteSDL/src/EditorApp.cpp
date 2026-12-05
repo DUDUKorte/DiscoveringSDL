@@ -45,7 +45,7 @@ EditorApp::~EditorApp()
 //////////INITIALIZE SDL IMGUI AND EDITOR//////////////////
 ///////////////////////////////////////////////////////////
 SDL_AppResult EditorApp::Init()
-{
+{	
 	// Window
 	m_Window = new LE::Window();
 	if (!m_Window->Init()) {
@@ -87,13 +87,15 @@ SDL_AppResult EditorApp::Init()
 ///////////////////////////////////////////////////////////
 void EditorApp::Shutdown() const
 {
-	m_Window->Shutdown();
 
 	for (SDL_AudioStream* a : m_AudioStreams) {
 		SDL_DestroyAudioStream(a);
 	}
 
+	m_Window->ShutdownImGui();
+	LE::Renderer3D::Shutdown();
 	m_GraphicsContext->Shutdown();
+	m_Window->Shutdown();
 
 	SDL_Quit();
 }
@@ -323,7 +325,9 @@ SDL_AppResult EditorApp::UpdateAndRender()
 		m_Camera->SetPos(m_Camera->GetPos() + moveDir * speed);
 	}
 
-	m_Window->BeginImGui();
+	if (!m_Window->BeginImGui()) {
+		return SDL_APP_CONTINUE;
+	}
 
 	// Desenhar o gizmo aqui
 	BaseMesh* activeMesh = GetActiveMesh();
@@ -467,10 +471,10 @@ SDL_AppResult EditorApp::UpdateAndRender()
 
 	LE::Renderer3D::EndScene();
 
+	m_GraphicsContext->EndFrame();
+
 	// imgui vai sair da window no futuro
 	m_Window->EndImGui(m_GraphicsContext);
-
-	m_GraphicsContext->EndFrame();
 
 	return SDL_APP_CONTINUE;
 }

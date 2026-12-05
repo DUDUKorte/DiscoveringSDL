@@ -11,7 +11,7 @@ namespace LE {
 	class GraphicsContext;
 	class Window {
 	public:
-		Window(const WindowProperties& props = WindowProperties());
+		Window(const WindowProperties& props = WindowProperties()) : m_WindowProperties(props) {}
 		~Window() = default;
 
 		int Init();

@@ -14,9 +14,7 @@ namespace LE {
 	glm::vec3 Renderer3D::AmbientLight = { 0.2f, 0.2f, 0.2f };
 	LightAlgorithms Renderer3D::LightAlgorithm = Constant;
 
-	WindowProperties* Renderer3D::MainWindow = nullptr;
 	Camera* Renderer3D::MainCamera = nullptr;
-	uint32_t Renderer3D::DrawColor = LeandroColor(0.8f, 0.8f, 0.2f, 1.0f);
 
 	SDL_GPUShader* Renderer3D::m_VertexShader = nullptr;
 	SDL_GPUShader* Renderer3D::m_FragmentShaderFill = nullptr;
@@ -238,8 +236,8 @@ namespace LE {
 		// (é literalmente só uma textura, mas agnt manda a gpu usar como o zbuffer e td só funciona)
 		SDL_GPUTextureCreateInfo depthInfo = {};
 		depthInfo.type = SDL_GPU_TEXTURETYPE_2D; // pq a tela é 2D, lógico
-		depthInfo.width = MainWindow->Width; // tem q ser do tamanho da tela
-		depthInfo.height = MainWindow->Height; // se n, n funciona né fi
+		depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth(); // tem q ser do tamanho da tela
+		depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight(); // se n, n funciona né fi
 		depthInfo.layer_count_or_depth = 1;
 		depthInfo.num_levels = 1;
 		depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT; // aparentemente esse é o tipo de valor padrão q a gpu usa pro zbuffer (float de 32 bits)
@@ -331,13 +329,23 @@ namespace LE {
 		//SDL_ReleaseGPUShader(MainWindow->GPUDevice, fragShader);
 	}
 
+	void Renderer3D::Shutdown()
+	{
+		SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
+		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), WireframePipeline);
+		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), DefaultPipeline);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderFill);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderWireframe);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_VertexShader);
+	}
+
 	// Faz upload dos vértices da mesh pra GPU
 	// PRECISA fazer isso pra funcionar o renderer Hardware
 	// Tudo comentado aqui já
 	void Renderer3D::UploadMeshToGPU(Mesh& mesh)
 	{
 		// Não tem mesh, pode ser só um objeto de lógica
-		if (mesh.GetObj() == "None") { return; }
+		if (mesh.GetObj() == "None" || mesh.GetFaces().empty() || mesh.GetFaces()[0].vertices.size() > 3) { return; }
 
 		std::vector<GPUVertex> gpuVertices;
 
@@ -405,6 +413,7 @@ namespace LE {
 	void Renderer3D::ReleaseMeshGPU(Mesh& mesh)
 	{
 		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), mesh.GetGPUBuffer());
+		mesh.SetGPUBuffer(nullptr);
 	}
 
 	// é
@@ -568,8 +577,8 @@ namespace LE {
 		// n vou re-comentar tudo q é isso aqui -> olha lá no Renderer3D::Init()
 		SDL_GPUTextureCreateInfo depthInfo = {};
 		depthInfo.type = SDL_GPU_TEXTURETYPE_2D;
-		depthInfo.width = MainWindow->Width;
-		depthInfo.height = MainWindow->Height;
+		depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth();
+		depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight();
 		depthInfo.layer_count_or_depth = 1;
 		depthInfo.num_levels = 1;
 		depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;

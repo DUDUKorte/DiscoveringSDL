@@ -9,11 +9,6 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 
-LE::Window::Window(const WindowProperties& props)
-{
-
-}
-
 int LE::Window::Init()
 {
 	/*IMGUI FUNCIONA PFV*/
@@ -29,7 +24,7 @@ int LE::Window::Init()
 	SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 
 	LE_CORE_TRACE("Creating SDL Window...");
-	m_Window = SDL_CreateWindow("LeandroEditor 2D", static_cast<int>(m_WindowProperties.Width) * main_scale, static_cast<int>(m_WindowProperties.Height) * main_scale, window_flags);
+	m_Window = SDL_CreateWindow(m_WindowProperties.Title.c_str(), static_cast<int>(m_WindowProperties.Width) * main_scale, static_cast<int>(m_WindowProperties.Height) * main_scale, window_flags);
 	if (m_Window == nullptr)
 	{
 		printf("Error: SDL_CreateWindow(): %s\n", SDL_GetError());
@@ -41,11 +36,7 @@ int LE::Window::Init()
 
 void LE::Window::Shutdown()
 {
-	// [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
-	ImGui_ImplSDLGPU3_Shutdown();
-	//ImGui_ImplSDLRenderer3_Shutdown();
-	ImGui_ImplSDL3_Shutdown();
-	ImGui::DestroyContext();
+	SDL_DestroyWindow((SDL_Window*)m_Window);
 }
 
 void LE::Window::Show()
@@ -101,6 +92,15 @@ void LE::Window::InitImGui(GraphicsContext* context)
 	LE_CORE_TRACE("WIDTH: " + std::to_string(m_WindowProperties.Width) + " | HEIGHT: " + std::to_string(m_WindowProperties.Height));
 }
 
+void LE::Window::ShutdownImGui()
+{
+	// [If using SDL_MAIN_USE_CALLBACKS: all code below would likely be your SDL_AppQuit() function]
+	ImGui_ImplSDLGPU3_Shutdown();
+	//ImGui_ImplSDLRenderer3_Shutdown();
+	ImGui_ImplSDL3_Shutdown();
+	ImGui::DestroyContext();
+}
+
 bool LE::Window::BeginImGui()
 {
 	/* IMGUI */
@@ -144,7 +144,7 @@ void LE::Window::EndImGui(GraphicsContext* context)
 
 void LE::Window::UpdateSize()
 {
-	SDL_GetWindowSize((SDL_Window*)m_Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
+	SDL_GetWindowSizeInPixels((SDL_Window*)m_Window, &m_WindowProperties.Width, &m_WindowProperties.Height);
 }
 
 void LE::Window::SetRelativeMouseMode(bool enabled)
