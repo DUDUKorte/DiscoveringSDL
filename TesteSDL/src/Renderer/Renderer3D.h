@@ -42,10 +42,15 @@ namespace LE {
 	struct FragmentUniformData {
 		glm::vec4 baseColor;
 		glm::vec4 materialProps; // x = ambient, y = diffuse, z = specular, w = n
+		int perspective;
+	};
+
+	struct FragmentLightData {
 		glm::vec4 ambientLight;
 		int lightAlgorithm;
 		int numLights;
-		int perspective, pad1;
+		int pad0 = 0;
+		int pad1 = 0;
 		GPULight lights[MAX_LIGHTS];
 	};
 
@@ -62,9 +67,11 @@ namespace LE {
 
 		static void UpdateResize();
 
+		static void SubmitLights(const std::vector<GPULight>& lights);
 		// deletar
 		static void DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent material);
 	
+
 		// Ciclo de desenho 3D dentro de um frame
 		static void BeginScene(Camera* camera, const glm::vec3& clearColor);
 		static void DrawMesh(Mesh& mesh);

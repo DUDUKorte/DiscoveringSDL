@@ -38,12 +38,6 @@ namespace LE {
 
 	layout(location = 0) out vec3 fragWorldPos;
 	layout(location = 1) out vec3 fragNormal;
-	layout(location = 2) out vec3 fragGouraudColor;
-
-	struct GPULight {
-		vec4 posAndType;
-		vec4 colorAndMaxDist;
-	};
 
 	layout(set = 1, binding = 0) uniform VertexUniforms {
 		mat4 modelMatrix;
@@ -52,66 +46,11 @@ namespace LE {
 		mat4 cameraMatrix;
 	} ubo;
 
-	layout(set = 1, binding = 1) uniform LightingUniforms {
-		vec4 baseColor;
-		vec4 materialProps;
-		vec4 ambientLight;
-		int lightAlgorithm;
-		int numLights;
-		int perspective, pad1;
-		GPULight lights[16];
-	} lightUbo;
-
-	vec3 EvaluateLighting(vec3 normal, vec3 worldPos) {
-		vec3 N = normalize(normal);
-		vec3 baseCol = lightUbo.baseColor.rgb;
-		vec3 ambient = lightUbo.ambientLight.rgb * lightUbo.materialProps.x * baseCol;
-		vec3 diffuse = vec3(0.0);
-		vec3 specular = vec3(0.0);
-		vec3 V = vec3(0.0, 0.0, -1.0);
-
-		for (int i = 0; i < lightUbo.numLights; i++) {
-			vec3 lightPos = lightUbo.lights[i].posAndType.xyz;
-			float isPoint = lightUbo.lights[i].posAndType.w;
-			vec3 lightIntensity = lightUbo.lights[i].colorAndMaxDist.rgb;
-			float maxDist = lightUbo.lights[i].colorAndMaxDist.w;
-
-			float dist = distance(worldPos, lightPos);
-			float attenuation = 1.0;
-
-			if (isPoint > 0.5) {
-				if (dist > maxDist) continue;
-				attenuation = pow(1.0 - (clamp(dist / maxDist, 0.0, 1.0)), 2.0);
-			}
-
-			vec3 L = normalize(lightPos - worldPos);
-			float diff = max(dot(N, L), 0.0);
-			diffuse += diff * lightIntensity * lightUbo.materialProps.y * baseCol * attenuation;
-
-			if (diff > 0.0) {
-				vec3 R = reflect(-L, N);
-				float spec = pow(max(dot(R, V), 0.0), lightUbo.materialProps.w);
-				specular += spec * lightIntensity * lightUbo.materialProps.z * attenuation;
-			}
-		}
-		return clamp(ambient + diffuse + specular, 0.0, 1.0);
-	}
-
 	void main() {
 		vec4 worldPos = ubo.modelMatrix * vec4(inPosition, 1.0);
-		vec4 telaPos = worldPos;
-
 		fragWorldPos = worldPos.xyz;
 		fragNormal = normalize(mat3(ubo.normalMatrix) * inNormal);
-
-		// Se for Gouraud (1), já calcula a cor no vértice para a GPU interpolar
-		if (lightUbo.lightAlgorithm == 1) {
-			fragGouraudColor = EvaluateLighting(fragNormal, fragWorldPos);
-		} else {
-			fragGouraudColor = vec3(0.0);
-		}
-
-		gl_Position = ubo.viewProjMatrix * telaPos;
+		gl_Position = ubo.viewProjMatrix * worldPos;
 	}
 	)";
 
@@ -132,26 +71,29 @@ namespace LE {
 	layout(set = 3, binding = 0) uniform LightingUniforms {
 		vec4 baseColor;
 		vec4 materialProps;
+		int perspective;
+	} lightUbo;
+
+	layout(set = 3, binding = 1) uniform SceneUniforms{
 		vec4 ambientLight;
 		int lightAlgorithm;
-		int numLights;
-		int perspective, pad1;
+		int numLights;		
 		GPULight lights[16];
-	} lightUbo;
+	} sceneUbo;
 
 	vec3 EvaluateLighting(vec3 normal, vec3 worldPos) {
 		vec3 N = normalize(normal);
 		vec3 baseCol = lightUbo.baseColor.rgb;
-		vec3 ambient = lightUbo.ambientLight.rgb * lightUbo.materialProps.x * baseCol;
+		vec3 ambient = sceneUbo.ambientLight.rgb * lightUbo.materialProps.x * baseCol;
 		vec3 diffuse = vec3(0.0);
 		vec3 specular = vec3(0.0);
 		vec3 V = vec3(0.0, 0.0, -1.0);
 
-		for (int i = 0; i < lightUbo.numLights; i++) {
-			vec3 lightPos = lightUbo.lights[i].posAndType.xyz;
-			float isPoint = lightUbo.lights[i].posAndType.w;
-			vec3 lightIntensity = lightUbo.lights[i].colorAndMaxDist.rgb;
-			float maxDist = lightUbo.lights[i].colorAndMaxDist.w;
+		for (int i = 0; i < sceneUbo.numLights; i++) {
+			vec3 lightPos = sceneUbo.lights[i].posAndType.xyz;
+			float isPoint = sceneUbo.lights[i].posAndType.w;
+			vec3 lightIntensity = sceneUbo.lights[i].colorAndMaxDist.rgb;
+			float maxDist = sceneUbo.lights[i].colorAndMaxDist.w;
 
 			float dist = distance(worldPos, lightPos);
 			float attenuation = 1.0;
@@ -176,11 +118,11 @@ namespace LE {
 	}
 
 	void main() {
-		if (lightUbo.lightAlgorithm == 1) {
+		if (sceneUbo.lightAlgorithm == 1) {
 			// Gouraud: usa direto a cor interpolada vinda do Vertex Shader
 			outColor = vec4(fragGouraudColor, 1.0);
 		} 
-		else if (lightUbo.lightAlgorithm == 0) {
+		else if (sceneUbo.lightAlgorithm == 0) {
 			// Constant: reconstrói a normal chapada da face usando derivadas de tela
 			vec3 flatNormal = normalize(cross(dFdx(fragWorldPos), dFdy(fragWorldPos)));
 			if (dot(flatNormal, fragNormal) < 0.0) flatNormal = -flatNormal;
@@ -211,11 +153,7 @@ namespace LE {
 	layout(set = 3, binding = 0) uniform LightingUniforms {
 		vec4 baseColor;
 		vec4 materialProps;
-		vec4 ambientLight;
-		int lightAlgorithm;
-		int numLights;
-		int perspective, pad1;
-		GPULight lights[16];
+		int perspective;
 	} lightUbo;
 
 	void main() {
@@ -249,8 +187,8 @@ namespace LE {
 
 		// SHader compilation
 		// Da uma olhada nos coméntários da própria função do CompileGLSLToSDLShader (tá no .h)
-		m_VertexShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), vertexShaderSource, ShaderStage::Vertex, 2);
-		m_FragmentShaderFill = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderSource, ShaderStage::Fragment, 1);
+		m_VertexShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), vertexShaderSource, ShaderStage::Vertex, 1);
+		m_FragmentShaderFill = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderSource, ShaderStage::Fragment, 2);
 		m_FragmentShaderWireframe = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderWireframeSource, ShaderStage::Fragment, 1);
 
 		CreateGPUPipeline();
@@ -393,6 +331,20 @@ namespace LE {
 		mesh->GPUBuffer = nullptr;
 	}
 
+	void Renderer3D::SubmitLights(const std::vector<GPULight>& lights) {
+		FragmentLightData fragUBO = {};
+		fragUBO.ambientLight = glm::vec4(AmbientLight, 1.0f);
+		fragUBO.lightAlgorithm = LightAlgorithm;
+
+		int count = std::min(static_cast<int>(lights.size()), MAX_LIGHTS);
+		fragUBO.numLights = count;
+		for (int i = 0; i < count; i++) {
+			fragUBO.lights[i] = lights[i];
+		}
+
+		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUBO, sizeof(FragmentLightData));
+	}
+
 	// é
 	void Renderer3D::DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent mat)
 	{
@@ -445,32 +397,32 @@ namespace LE {
 		FragmentUniformData fragUbo = {};
 		fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
 		fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
-		fragUbo.ambientLight = glm::vec4(AmbientLight, 1.0f);
-		fragUbo.lightAlgorithm = static_cast<int>(Renderer3D::LightAlgorithm);
+		//fragUbo.ambientLight = glm::vec4(AmbientLight, 1.0f);
+		//fragUbo.lightAlgorithm = static_cast<int>(Renderer3D::LightAlgorithm);
 
-		if (SceneLights && mat.AffectedByLights) {
-			int count = std::min(static_cast<int>(SceneLights->size()), MAX_LIGHTS);
-			fragUbo.numLights = count;
+		//if (SceneLights && mat.AffectedByLights) {
+		//	int count = std::min(static_cast<int>(SceneLights->size()), MAX_LIGHTS);
+		//	fragUbo.numLights = count;
 
-			for (int i = 0; i < count; i++) {
-				MeshLight* light = (*SceneLights)[i];
+		//	for (int i = 0; i < count; i++) {
+		//		MeshLight* light = (*SceneLights)[i];
 
-				//float isPoint = (light->GetLightType() != LightType::DirectionalLight) ? 1.0f : 0.0f;
-				//fragUbo.lights[i].posAndType = glm::vec4(light->GetTransform().Position, isPoint);
-				//fragUbo.lights[i].colorAndMaxDist = glm::vec4(light->GetLightColor() * light->GetLightIntensity(), light->GetMaxDistance());
-			}
-		}
-		else {
-			// caso não for afetado por luz
-			fragUbo.numLights = 0;
-			fragUbo.ambientLight = glm::vec4(1.0f);
-			fragUbo.materialProps = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-			fragUbo.lightAlgorithm = 2;
-		}
+		//		//float isPoint = (light->GetLightType() != LightType::DirectionalLight) ? 1.0f : 0.0f;
+		//		//fragUbo.lights[i].posAndType = glm::vec4(light->GetTransform().Position, isPoint);
+		//		//fragUbo.lights[i].colorAndMaxDist = glm::vec4(light->GetLightColor() * light->GetLightIntensity(), light->GetMaxDistance());
+		//	}
+		//}
+		//else {
+		//	// caso não for afetado por luz
+		//	fragUbo.numLights = 0;
+		//	fragUbo.ambientLight = glm::vec4(1.0f);
+		//	fragUbo.materialProps = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
+		//	fragUbo.lightAlgorithm = 2;
+		//}
 
 		// binda os valores em vertex shader e fragment shader
 		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &vertUbo, sizeof(VertexUniformData));
-		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUbo, sizeof(FragmentUniformData));
+		//SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUbo, sizeof(FragmentUniformData));
 		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &fragUbo, sizeof(FragmentUniformData));
 
 		// faz o Bind do vertex buffer da mesh e desenha

@@ -40,6 +40,7 @@ std::shared_ptr<LE::MeshAsset> LE::AssetManager::LoadMesh(std::string path)
 	// primeiro verificar em cache se já tem a mesh carregada
 	for (std::shared_ptr<MeshAsset> meshAsset : m_MeshAssetCache) {
 		if (meshAsset->FilePath == path) {
+			LE_CORE_TRACE("USING CACHED OBJ");
 			return meshAsset;
 		}
 	}

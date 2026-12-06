@@ -13,10 +13,26 @@ public:
 
 		auto dino = m_ActiveScene->CreateEntity("T-Rex");
 		dino.GetComponent<LE::TransformComponent>().Scale = { 30.0f, 30.0f, 30.0f };
-		dino.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/dino.obj";
-		dino.AddComponent<LE::MaterialComponent>().BaseColor = { 1.0f, 0.4f, 0.4f };
+		dino.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/joel.obj";
+		dino.AddComponent<LE::MaterialComponent>().BaseColor = { 0.4f, 0.4f, 0.4f };
+		dino.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/joel.obj");
 
-		dino.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/dino.obj");
+		auto luzTeste = m_ActiveScene->CreateEntity("LightTest");
+		luzTeste.GetComponent<LE::TransformComponent>().Position = { 10.0f, 30.0f, 30.0f };
+		luzTeste.AddComponent<LE::LightComponent>().Type = LE::LightType::Directional;
+
+		// Teste de consumo de memória (Asset Cache)
+		//for (int y = -720; y < 720; y += 300) {
+		//	for (int x = -1280; x < 1280; x += 300) {
+		//		auto dino = m_ActiveScene->CreateEntity("T-Rex " + std::to_string(x) + " , " + std::to_string(y));
+		//		dino.GetComponent<LE::TransformComponent>().Scale = { 30.0f, 30.0f, 30.0f };
+		//		dino.GetComponent<LE::TransformComponent>().Position = { x, y, 30.0f };
+		//		dino.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/joel.obj";
+		//		dino.AddComponent<LE::MaterialComponent>().BaseColor = { 1.0f, 0.4f, 0.4f };
+		//		dino.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/joel.obj");
+		//	}
+		//}
+
 	}
 
 	void OnUpdate(float ts) override {
@@ -24,8 +40,19 @@ public:
 		// Renderer3D:
 		LE::Renderer3D::BeginScene(m_Camera, m_BgColor);
 
+		std::vector<LE::GPULight> frameLights;
+		auto viewLights = m_ActiveScene->Reg().view<LE::TransformComponent, LE::LightComponent>();
+		for (auto [entityID, transformComp, lightComp] : viewLights.each()) {
+			LE::GPULight gpuLight;
+			gpuLight.posAndType = glm::vec4(transformComp.Position, static_cast<float>(lightComp.Type));
+			gpuLight.colorAndMaxDist = glm::vec4(lightComp.Color * lightComp.Intensity, lightComp.MaxDistance);
+			frameLights.push_back(gpuLight);
+		}
+		LE::Renderer3D::SubmitLights(frameLights);
+
 		auto view = m_ActiveScene->Reg().view<LE::MeshComponent, LE::TransformComponent, LE::MaterialComponent>();
 		for (auto [entityID, meshComp, transComp, matComp] : view.each()) {
+			if (meshComp.HiddenInGame) { continue; }
 			LE::Renderer3D::DrawMeshGPU(meshComp.RawMesh, transComp.GetTransform(), matComp);
 		}
 
@@ -72,6 +99,10 @@ public:
 		// Exemplo rápido de botão pra testar criar novas entidades no Outliner
 		if (ImGui::Button("Create Entity")) {
 			m_SelectedEntity = m_ActiveScene->CreateEntity("New Entity");
+			m_SelectedEntity.GetComponent<LE::TransformComponent>().Scale = { 30.0f, 30.0f, 30.0f };
+			m_SelectedEntity.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/dino.obj";
+			m_SelectedEntity.AddComponent<LE::MaterialComponent>().BaseColor = { 1.0f, 0.4f, 0.4f };
+			m_SelectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/dino.obj");
 		}
 
 		ImGui::End();
