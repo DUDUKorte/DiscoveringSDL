@@ -405,7 +405,7 @@ SDL_AppResult EditorApp::UpdateAndRender()
 				std::erase(m_GlobalMeshLights, static_cast<MeshLight*>(m));
 			}
 			if (m->GetType() == MeshTypes::Type3D) {
-				LE::Renderer3D::ReleaseMeshGPU((Mesh&)*m);
+				//LE::Renderer3D::ReleaseMeshGPU((Mesh&)*m);
 				//SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(m)->GetGPUBuffer());
 			}
 			m_GlobalMeshes.erase(m_GlobalMeshes.begin() + i);
@@ -922,7 +922,7 @@ void EditorApp::OnDestroySelectedMesh()
 			m_GlobalMeshLights.erase(it);
 		}
 		if (markForDelete->GetType() == MeshTypes::Type3D) {
-			LE::Renderer3D::ReleaseMeshGPU((Mesh&)*markForDelete);
+			//LE::Renderer3D::ReleaseMeshGPU((Mesh&)*markForDelete);
 			//SDL_ReleaseGPUBuffer(m_WindowProperties.GPUDevice, static_cast<Mesh*>(markForDelete)->GetGPUBuffer());
 		}
 
@@ -1115,7 +1115,7 @@ void EditorApp::LoadObjFile(std::string path, Mesh* mesh)
 	mesh->GetBoundingBox().localMax = maxV;
 
 	// Para poder utilizar a mesh no renderer de hardware
-	LE::Renderer3D::UploadMeshToGPU(*mesh);
+	//LE::Renderer3D::UploadMeshToGPU(*mesh);
 
 	file.close();
 }
@@ -1248,7 +1248,7 @@ void EditorApp::ClearScene()
 	// primeiro apaga tudo
 	for (BaseMesh* m : m_GlobalMeshes) {
 		if (m->GetType() == MeshTypes::Type3D) {
-			LE::Renderer3D::ReleaseMeshGPU((Mesh&)*m);
+			//LE::Renderer3D::ReleaseMeshGPU((Mesh&)*m);
 		}
 		delete m;
 	}

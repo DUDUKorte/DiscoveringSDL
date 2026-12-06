@@ -174,6 +174,7 @@
     <ClCompile Include="src\Renderer\ShaderCompiler.cpp" />
     <ClCompile Include="src\Scene\BaseMesh.cpp" />
     <ClCompile Include="src\EditorApp.cpp" />
+    <ClCompile Include="src\Scene\Scene.cpp" />
     <ClCompile Include="src\Scripting\ScriptEngine.cpp" />
     <ClCompile Include="src\Physics\PhysicsEngine.cpp" />
     <ClCompile Include="src\Platform\Input.cpp" />
@@ -205,6 +206,7 @@
   <ItemGroup>
     <ClInclude Include="src\Assets\AssetManager.h" />
     <ClInclude Include="src\Assets\Importer.h" />
+    <ClInclude Include="src\Assets\MeshAsset.h" />
     <ClInclude Include="src\Audio\AudioEngine.h" />
     <ClInclude Include="src\Core\Application.h" />
     <ClInclude Include="src\Core\Events.h" />

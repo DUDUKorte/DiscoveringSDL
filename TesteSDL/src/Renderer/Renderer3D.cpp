@@ -7,6 +7,7 @@
 #include "Core/Log.h"
 #include <Renderer/ShaderCompiler.h>
 #include <Core/Application.h>
+#include <memory>
 
 namespace LE {
 	SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
@@ -343,40 +344,15 @@ namespace LE {
 	// Faz upload dos vértices da mesh pra GPU
 	// PRECISA fazer isso pra funcionar o renderer Hardware
 	// Tudo comentado aqui já
-	void Renderer3D::UploadMeshToGPU(Mesh& mesh)
+	void Renderer3D::UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices)
 	{
-		// Não tem mesh, pode ser só um objeto de lógica
-		if (mesh.GetObj() == "None" || mesh.GetFaces().empty() || mesh.GetFaces()[0].vertices.size() > 3) { return; }
+		mesh->VertexCount = static_cast<uint32_t>(gpuVertices.size());
+		uint32_t byteSize = mesh->VertexCount * sizeof(GPUVertex);
 
-		std::vector<GPUVertex> gpuVertices;
-
-		auto& localVertices = mesh.GetLocalVertices();
-		auto& vertexNormals = mesh.GetVertexNormals();
-		auto& faceNormals = mesh.GetNormals();
-
-		if (mesh.GetFaces()[0].vertices.size() > 3) { return; } // Mesh inválida (não triangulada)
-
-		// tem que popular o gpu vertices com o vertice e normal da mehs
-		for (const face& f : mesh.GetFaces()) {
-			if (f.vertices.size() < 3) continue;
-
-			for (size_t i = 0; i < 3; i++) {
-				int vIdx = f.vertices[i];
-				glm::vec3 pos = localVertices[vIdx];
-				glm::vec3 norm = (vIdx < localVertices.size()) ? vertexNormals[vIdx] : f.normal;
-				gpuVertices.push_back({ pos, norm });
-			}
-		}
-
-		if (gpuVertices.empty()) { return; }
-		mesh.GetVertexCount() = static_cast<uint32_t>(gpuVertices.size());
-		uint32_t byteSize = mesh.GetVertexCount() * sizeof(GPUVertex);
-
-		// criar vertex buffer (buffer que fica na VRAM da gpu, de onde vai puxar a mesh)
 		SDL_GPUBufferCreateInfo bufInfo = {};
 		bufInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
 		bufInfo.size = byteSize;
-		mesh.SetGPUBuffer(SDL_CreateGPUBuffer(s_GraphicsContext->GetDevice(), &bufInfo));
+		mesh->GPUBuffer = SDL_CreateGPUBuffer(s_GraphicsContext->GetDevice(), &bufInfo);
 
 		// cria transfer buffer
 		// aqui é tipo um buffer q fica em uma memória compartilahda entre a cpu e gpu
@@ -400,7 +376,7 @@ namespace LE {
 		srcLoc.offset = 0;
 		//destino o GPU Buffer mesmo
 		SDL_GPUBufferRegion dstReg;
-		dstReg.buffer = mesh.GetGPUBuffer();
+		dstReg.buffer = mesh->GPUBuffer;
 		dstReg.offset = 0;
 		dstReg.size = byteSize;
 
@@ -411,33 +387,33 @@ namespace LE {
 		SDL_ReleaseGPUTransferBuffer(s_GraphicsContext->GetDevice(), transferBuffer); // libera a memória compartilhada pq n vai mais usar
 	}
 
-	void Renderer3D::ReleaseMeshGPU(Mesh& mesh)
+	void Renderer3D::ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh)
 	{
-		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), mesh.GetGPUBuffer());
-		mesh.SetGPUBuffer(nullptr);
+		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), mesh->GPUBuffer);
+		mesh->GPUBuffer = nullptr;
 	}
 
 	// é
-	void Renderer3D::DrawMeshGPU(Mesh& mesh, SDL_GPUCommandBuffer* commandBuffer, SDL_GPURenderPass* renderPass)
+	void Renderer3D::DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent mat)
 	{
 		// só em via das dúvidas
-		if (!mesh.GetGPUBuffer())
-		{
-			UploadMeshToGPU(mesh); // Talvez colocar um limite? tentar fazer o upload 3 vezes e marcar a mesh como invalid pra parar de tentar, se n fica spamando erro no cmd
-			if (!mesh.GetGPUBuffer())
-			{
-				LE_CORE_WARN("AVISO: Mesh incompativel com Hardware Renderer!!! Verifique se seu modelo 3D esta triangularizado!!!!");
-				return;
-			}
-		}
+// 		if (!mesh.GetGPUBuffer())
+// 		{
+// 			//UploadMeshToGPU(mesh); // Talvez colocar um limite? tentar fazer o upload 3 vezes e marcar a mesh como invalid pra parar de tentar, se n fica spamando erro no cmd
+// 			if (!mesh.GetGPUBuffer())
+// 			{
+// 				LE_CORE_WARN("AVISO: Mesh incompativel com Hardware Renderer!!! Verifique se seu modelo 3D esta triangularizado!!!!");
+// 				return;
+// 			}
+// 		}
 
 		if (Renderer3D::WireframeMode) {
-			SDL_BindGPUGraphicsPipeline(renderPass, WireframePipeline);
+			SDL_BindGPUGraphicsPipeline(s_RenderPass, WireframePipeline);
 		}
 
 		// mapeando coordenadas de tela
 		VertexUniformData vertUbo = {};
-		vertUbo.modelMatrix = mesh.GetTransformMatrix(); // mat4 com as transformações da mesh
+		vertUbo.modelMatrix = modelMatrix; // mat4 com as transformações da mesh
 		vertUbo.normalMatrix = glm::transpose(glm::inverse(vertUbo.modelMatrix)); // conserta os normais se tiver escalonado não uniformemente
 
 		//// projeção ortográfica ou perspectiva, aplica a transformação da câmera também (gambiarra)
@@ -466,23 +442,22 @@ namespace LE {
 		vertUbo.viewProjMatrix = MainCamera->GetViewProjectionMatrix();
 
 		// dados de material
-		MeshMaterial& mat = mesh.GetMaterial();
 		FragmentUniformData fragUbo = {};
-		fragUbo.baseColor = glm::vec4(mat.baseColor, 1.0f);
-		fragUbo.materialProps = glm::vec4(mat.ambientReflection, mat.diffuse, mat.specular, mat.specular_brightness);
+		fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
+		fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
 		fragUbo.ambientLight = glm::vec4(AmbientLight, 1.0f);
 		fragUbo.lightAlgorithm = static_cast<int>(Renderer3D::LightAlgorithm);
 
-		if (SceneLights && mesh.GetAfectedByLights()) {
+		if (SceneLights && mat.AffectedByLights) {
 			int count = std::min(static_cast<int>(SceneLights->size()), MAX_LIGHTS);
 			fragUbo.numLights = count;
 
 			for (int i = 0; i < count; i++) {
 				MeshLight* light = (*SceneLights)[i];
 
-				float isPoint = (light->GetLightType() != LightType::DirectionalLight) ? 1.0f : 0.0f;
-				fragUbo.lights[i].posAndType = glm::vec4(light->GetTransform().Position, isPoint);
-				fragUbo.lights[i].colorAndMaxDist = glm::vec4(light->GetLightColor() * light->GetLightIntensity(), light->GetMaxDistance());
+				//float isPoint = (light->GetLightType() != LightType::DirectionalLight) ? 1.0f : 0.0f;
+				//fragUbo.lights[i].posAndType = glm::vec4(light->GetTransform().Position, isPoint);
+				//fragUbo.lights[i].colorAndMaxDist = glm::vec4(light->GetLightColor() * light->GetLightIntensity(), light->GetMaxDistance());
 			}
 		}
 		else {
@@ -494,34 +469,34 @@ namespace LE {
 		}
 
 		// binda os valores em vertex shader e fragment shader
-		SDL_PushGPUVertexUniformData(commandBuffer, 0, &vertUbo, sizeof(VertexUniformData));
-		SDL_PushGPUVertexUniformData(commandBuffer, 1, &fragUbo, sizeof(FragmentUniformData));
-		SDL_PushGPUFragmentUniformData(commandBuffer, 0, &fragUbo, sizeof(FragmentUniformData));
+		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &vertUbo, sizeof(VertexUniformData));
+		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUbo, sizeof(FragmentUniformData));
+		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &fragUbo, sizeof(FragmentUniformData));
 
 		// faz o Bind do vertex buffer da mesh e desenha
 		SDL_GPUBufferBinding binding = {};
-		binding.buffer = mesh.GetGPUBuffer(); // aql buffer lá q tem todas os GPUVertex da mesh
+		binding.buffer = mesh->GPUBuffer; // aql buffer lá q tem todas os GPUVertex da mesh
 		binding.offset = 0;
 		// faz o bind né:	    (renderPass,slot, binding , qtd);
-		SDL_BindGPUVertexBuffers(renderPass, 0, &binding, 1);
+		SDL_BindGPUVertexBuffers(s_RenderPass, 0, &binding, 1);
 		// aqui manda o comando pra desenhar
 		// tem que informar a quantia de vértices, quantas instâncias desenhar, o primeiro vértice (provavelmente nunca vai ser != 0) e a primeira instância
 		// Talvez se quiser fazer um objeto q é único mas por algm motivo se repete dezenas de vezes? (partículas???)
-		SDL_DrawGPUPrimitives(renderPass, mesh.GetVertexCount(), 1, 0, 0);
+		SDL_DrawGPUPrimitives(s_RenderPass, mesh->VertexCount, 1, 0, 0);
 		// Desenha cada submesh, porém tem algum problema com a herança do transform nas submeshes
 		// e não faço ideia do porque elas tão com problema... (será q é porque ele atualiza a matriz de transformação, mas )
-		for (BaseMesh* sm : mesh.GetSubMeshes()) {
-			if (sm->GetType() == MeshTypes::Type3D) {
-				Mesh& smc = *(static_cast<Mesh*>(sm));
-				DrawMeshGPU(smc, commandBuffer, renderPass);
-			}
-		}
+		//for (BaseMesh* sm : mesh.GetSubMeshes()) {
+		//	if (sm->GetType() == MeshTypes::Type3D) {
+		//		Mesh& smc = *(static_cast<Mesh*>(sm));
+		//		DrawMeshGPU(smc, commandBuffer, renderPass);
+		//	}
+		//}
 
-		if (mesh.GetOutline()) {
-			// Aqui iria fazer o bind do pipeline de outline e desenhar de novo a mesh
-			//SDL_BindGPUGraphicsPipeline(renderPass, WireframePipeline);
-			// DrawMeshGPU(mesh, commandBuffer, renderPass);
-		}
+		//if (mesh.GetOutline()) {
+		//	// Aqui iria fazer o bind do pipeline de outline e desenhar de novo a mesh
+		//	//SDL_BindGPUGraphicsPipeline(renderPass, WireframePipeline);
+		//	// DrawMeshGPU(mesh, commandBuffer, renderPass);
+		//}
 	}
 
 	void Renderer3D::BeginScene(Camera* camera, const glm::vec3& clearColor)
@@ -548,7 +523,7 @@ namespace LE {
 
 	void Renderer3D::DrawMesh(Mesh& mesh)
 	{
-		DrawMeshGPU(mesh, s_GraphicsContext->GetCommandBuffer(), s_RenderPass);
+		//DrawMeshGPU(mesh, s_GraphicsContext->GetCommandBuffer(), s_RenderPass);
 	}
 
 	void Renderer3D::EndScene()

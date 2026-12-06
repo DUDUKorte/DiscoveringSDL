@@ -1,6 +1,7 @@
 #include "Application.h"
 #include "Core/Log.h"
 #include "Renderer/Renderer3D.h"
+#include "Assets/AssetManager.h"
 
 namespace LE {
 	LeandroApplication* LeandroApplication::s_Instance = nullptr;
@@ -26,21 +27,28 @@ namespace LE {
 
 		// Initialize scripting
 		ScriptEngine::Init();
+		// Initilialize asset manager
+		AssetManager::Init();
 
 		m_ImGuiLayer = new ImGuiLayer();
 		PushOverlay(m_ImGuiLayer);
+		new_deltaTime = SDL_GetPerformanceCounter();
 	}
 
 	LeandroApplication::~LeandroApplication() {
+		m_LayerStack.~LayerStack();
+
+		AssetManager::Shutdown();
 		Renderer3D::Shutdown();
 		m_GraphicsContext->Shutdown();
+		delete m_GraphicsContext;
 		m_Window->Shutdown();
 		delete m_Window;
-		delete m_GraphicsContext;
 
 		SDL_Quit();
 	}
 
+	//roda a cada frame
 	void LeandroApplication::Run()
 	{
 		// TODO CALCULO DE DELTA TIME TEMPORARIO
@@ -55,7 +63,6 @@ namespace LE {
 			return;
 		}
 
-		//roda a cada frame
 		for (LE::Layer* layer : m_LayerStack) {
 			layer->OnUpdate(deltaTime); // TODO ARRUMAR AQUI PRO TIMESTEP
 		}

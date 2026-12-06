@@ -6,6 +6,8 @@
 #include "Camera.h"
 
 #include "GraphicsContext.h"
+#include "Assets/MeshAsset.h"
+#include "Scene/Components.h"
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
 #define MAX_LIGHTS 16
@@ -61,15 +63,15 @@ namespace LE {
 		static void UpdateResize();
 
 		// deletar
-		static void DrawMeshGPU(Mesh& mesh, SDL_GPUCommandBuffer* commandBuffer, SDL_GPURenderPass* renderPass);
+		static void DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent material);
 	
 		// Ciclo de desenho 3D dentro de um frame
 		static void BeginScene(Camera* camera, const glm::vec3& clearColor);
 		static void DrawMesh(Mesh& mesh);
 		static void EndScene();
 		
-		static void UploadMeshToGPU(Mesh& mesh);
-		static void ReleaseMeshGPU(Mesh& mesh);
+		static void UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices);
+		static void ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh);
 
 		static std::vector<MeshLight*>* SceneLights;
 		static Camera* MainCamera;

@@ -99,8 +99,9 @@ namespace LE {
 
     void ImGuiLayer::OnImGuiRender() {
 		// implementado em cada layer
-        static bool show = true;
-        ImGui::ShowDemoWindow(&show);
+        //static bool show = true;
+        //ImGui::ShowDemoWindow(&show);
+		// aqui poderia ter um painel de controle da engine interno/debug
     }
 
 
