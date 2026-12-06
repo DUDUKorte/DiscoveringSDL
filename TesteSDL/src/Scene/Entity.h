@@ -27,6 +27,7 @@ namespace LE {
 
 		template<typename T>
 		bool HasComponent() const {
+			if (!m_Scene || m_EntityHandle == entt::null) return false;
 			return m_Scene->m_Registry.all_of<T>(m_EntityHandle);
 		}
 

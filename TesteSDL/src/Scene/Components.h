@@ -43,6 +43,7 @@ namespace LE {
 	struct MeshComponent {
 		std::string ObjPath = "None";
 		bool HiddenInGame = false;
+		bool Visible = true;
 		std::shared_ptr<MeshAsset> RawMesh;
 		// Depois você troca por um AssetHandle/MeshAsset* do AssetManager
 		// Por enquanto, pode guardar aqui o ponteiro do GPU buffer/vertex count ou uma ref para sua Mesh

@@ -21,7 +21,7 @@ public:
 	bool IsPerspective() const { return m_Perspective; }
 	float GetNear() const { return m_Near; }
 	float GetFar() const { return m_Far; }
-	float GetOrthoSize() const { return m_OrthoSize; }
+	float& GetOrthoSize() { return m_OrthoSize; }
 
 	void SetPos(const glm::vec3& newPos) { m_CameraPos = newPos; RecalculateViewMatrix(); }
 	void SetRot(const glm::vec2& newRot) { m_CameraRot = newRot; m_CameraRot.x = glm::clamp(m_CameraRot.x, -89.0f, 89.0f); RecalculateViewMatrix(); }
@@ -56,7 +56,7 @@ private:
 	float m_Umax, m_Vmax;
 	bool m_Perspective = true;
 
-	float m_OrthoSize = 690.0f;
+	float m_OrthoSize = 10.0f;
 
 	LE::WindowProperties* m_Window = nullptr;
 	

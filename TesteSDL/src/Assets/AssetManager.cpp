@@ -241,7 +241,6 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 				// pegar os vértices
 				glm::vec3 loadedVertex;
 				sstream >> loadedVertex.x >> loadedVertex.y >> loadedVertex.z;
-
 				//mesh->addVertex(loadedVertex);
 				localVertex.emplace_back(loadedVertex);
 			}
@@ -252,7 +251,6 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 				//LE_CORE_TRACE("LOAD NORMALS");
 				glm::vec3 loadedNormal;
 				sstream >> loadedNormal.x >> loadedNormal.y >> loadedNormal.z;
-
 				//mesh->addNormal(loadedNormal);
 				normalsVertex.emplace_back(loadedNormal);
 			}
