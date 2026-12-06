@@ -4,18 +4,15 @@
 #include <SDL3/SDL_main.h>
 #include "Core/Application.h"
 
-extern LeandroApplication* CreateApplication();
+extern LE::LeandroApplication* CreateApplication();
 
 inline SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
-	const auto app = CreateApplication();
-
 	// Inicialiar o log
 	LeandroEditor::Log::Init();
 	LE_CORE_TRACE("INITIALIZING EDITOR...");
 
-	const SDL_AppResult success = app->GetEditor()->Init();
-	*appstate = app; 
-	app->OnStart();
+	const auto app = CreateApplication();
+	*appstate = app;
 
 	LE_CORE_INFO("EDITOR INITIALIZED!");
 	return SDL_APP_CONTINUE;
@@ -23,32 +20,32 @@ inline SDL_AppResult SDL_AppInit(void** appstate, int argc, char* argv[]) {
 
 // Event callbacks
 inline SDL_AppResult SDL_AppEvent(void* appstate, SDL_Event* event) {
-	EditorApp* app = static_cast<LeandroApplication*>(appstate)->GetEditor();
-	LE_CORE_ASSERT(app, "Falha ao resgatar appstate em AppEvent!");
-	static_cast<LeandroApplication*>(appstate)->OnEvent(event);
-	return app->ProcessEvent(event);
+	if (event->type == SDL_EVENT_QUIT) {
+		return SDL_APP_SUCCESS;
+	}
+
+	LE::LeandroApplication::Get().OnEvent(event);
+
+	return SDL_APP_CONTINUE;
 }
 
 inline SDL_AppResult SDL_AppIterate(void* appstate) {
-	LeandroApplication* LeandroApp = static_cast<LeandroApplication*>(appstate);
-	EditorApp* app = LeandroApp->GetEditor();
-	LE_CORE_ASSERT(app, "Falha ao resgatar appstate em AppIterate!");
+	//LE::LeandroApplication* LeandroApp = static_cast<LE::LeandroApplication*>(appstate);
+	LE::LeandroApplication::Get().Run();
 	
-	if (app->GetGameStarted()) {
-		LeandroApp->OnTick(app->GetDeltaTime());
-	}
-	
-	return app->UpdateAndRender();
+	//if (app->GetGameStarted()) {
+	//	LeandroApp->OnTick(app->GetDeltaTime());
+	//}
+	//app->UpdateAndRender();
+
+	return SDL_APP_CONTINUE;
 }
 
 inline void SDL_AppQuit(void* appstate, SDL_AppResult result) {
 	//quitar
 	// Cleanup
 	LE_CORE_TRACE("CLOSING EDITOR...");
-	const LeandroApplication* app = static_cast<LeandroApplication*>(appstate);
-	if (const EditorApp* editor = app->GetEditor()) {
-		editor->Shutdown();
-	}
+	LE::LeandroApplication* app = &LE::LeandroApplication::Get();
 
 	if (app) {
 		delete app;

@@ -6,6 +6,7 @@
 #include "Core/LeandroMath.h"
 #include "Core/Log.h"
 #include <Renderer/ShaderCompiler.h>
+#include <Core/Application.h>
 
 namespace LE {
 	SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
@@ -223,11 +224,11 @@ namespace LE {
 
 	// Inicializa o renderer de Hardware
 	// tudo comentado aqui já
-	void Renderer3D::Init(GraphicsContext* context, Camera* camera, std::vector<MeshLight*>* lights)
+	void Renderer3D::Init()
 	{
-		SceneLights = lights;
-		s_GraphicsContext = context;
-		MainCamera = camera;
+		SceneLights = nullptr;
+		s_GraphicsContext = &LeandroApplication::Get().GetContext();
+		MainCamera = nullptr;
 
 		// Cria o zbuffer q a GPU vai usar aqui
 		// aparentemente a gpu faz o zbuffer e td mais automaticamente
@@ -523,8 +524,9 @@ namespace LE {
 		}
 	}
 
-	void Renderer3D::BeginScene(const glm::vec3& clearColor)
+	void Renderer3D::BeginScene(Camera* camera, const glm::vec3& clearColor)
 	{
+		MainCamera = camera;
 		// limpa a tela com bgColor
 		SDL_GPUColorTargetInfo colorTarget = {};
 		colorTarget.texture = s_GraphicsContext->GetSwapchainTexture();

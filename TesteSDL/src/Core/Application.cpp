@@ -1,14 +1,95 @@
 #include "Application.h"
+#include "Core/Log.h"
+#include "Renderer/Renderer3D.h"
 
-LeandroApplication* LeandroApplication::s_Instance = nullptr;
-EditorApp* LeandroApplication::s_Editor = nullptr;
+namespace LE {
+	LeandroApplication* LeandroApplication::s_Instance = nullptr;
 
-LeandroApplication::LeandroApplication()
-{
-	s_Instance = this;
-	s_Editor = new EditorApp();
+	LeandroApplication::LeandroApplication()
+	{
+		s_Instance = this;
+
+		// Window
+		m_Window = new Window();
+		m_Window->Show();
+		//m_Window = s_Editor->GetWindow();
+
+		// renderer
+		// context
+		m_GraphicsContext = new GraphicsContext();
+		if (!m_GraphicsContext->Init(m_Window)) {
+			// ERROR
+		}
+		//m_GraphicsContext = s_Editor->GetContext();
+		
+		LE::Renderer3D::Init();
+
+		// Initialize scripting
+		ScriptEngine::Init();
+
+		m_ImGuiLayer = new ImGuiLayer();
+		PushOverlay(m_ImGuiLayer);
+	}
+
+	LeandroApplication::~LeandroApplication() {
+		Renderer3D::Shutdown();
+		m_GraphicsContext->Shutdown();
+		m_Window->Shutdown();
+		delete m_Window;
+		delete m_GraphicsContext;
+
+		SDL_Quit();
+	}
+
+	void LeandroApplication::Run()
+	{
+		// TODO CALCULO DE DELTA TIME TEMPORARIO
+		//Calc delta Time
+		old_deltaTime = new_deltaTime;
+		new_deltaTime = SDL_GetPerformanceCounter();
+		deltaTime = (double)((new_deltaTime - old_deltaTime) / (double)SDL_GetPerformanceFrequency());
+
+		
+		if (!m_GraphicsContext->BeginFrame()) {
+			LE_CORE_ERROR("COMMAND BUFFER ERROR");
+			return;
+		}
+
+		//roda a cada frame
+		for (LE::Layer* layer : m_LayerStack) {
+			layer->OnUpdate(deltaTime); // TODO ARRUMAR AQUI PRO TIMESTEP
+		}
+
+		// ImGUI layer Update
+		m_ImGuiLayer->Begin();
+		for (Layer* layer : m_LayerStack) {
+			layer->OnImGuiRender();
+		}
+		m_ImGuiLayer->End();
+
+		// Window Update
+		m_GraphicsContext->EndFrame();
+	}
+
+	void LeandroApplication::OnEvent(SDL_Event* event)
+	{
+		for (auto it = m_LayerStack.end(); it != m_LayerStack.begin();) {
+			(*--it)->OnEvent(event);
+			// TODO arrumar esse handled no futuro
+			//if (event->handled) {
+			//	break;
+			//}
+		}
+	}
+
+	void LeandroApplication::PushLayer(LE::Layer* layer) {
+		m_LayerStack.PushLayer(layer);
+		layer->OnAttatch();
+	}
+
+	void LeandroApplication::PushOverlay(LE::Layer* overlay) {
+		m_LayerStack.PushOverlay(overlay);
+		overlay->OnAttatch();
+	}
+
 }
-
-LeandroApplication::~LeandroApplication()
-= default;
-

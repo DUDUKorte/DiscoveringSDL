@@ -18,6 +18,8 @@
 #include "imgui_impl_sdl3.h"
 #include <Assets/AssetManager.h>
 
+#include <Core/Application.h>
+
 EditorApp* EditorApp::m_Instance = nullptr;
 glm::vec3 EditorApp::m_BgColor = {0.2f, 0.2f, 0.2f};
 double EditorApp::deltaTime = 0.0f;
@@ -47,31 +49,27 @@ EditorApp::~EditorApp()
 SDL_AppResult EditorApp::Init()
 {	
 	// Window
-	m_Window = new LE::Window();
-	if (!m_Window->Init()) {
-		return SDL_APP_FAILURE;
-	}
-	m_Window->Show();
-
+	//m_Window = new LE::Window();
+	//if (!m_Window->Init()) {
+	//	return SDL_APP_FAILURE;
+	//}
+	//m_Window->Show();
+	m_Window = &LE::LeandroApplication::Get().GetWindow();
+	
 	// renderer
-	m_GraphicsContext = new LE::GraphicsContext();
-	if (!m_GraphicsContext->Init(m_Window)) {
-		return SDL_APP_FAILURE;
-	}
-
-	// Window
-	m_Window->InitImGui(m_GraphicsContext);
+	//m_GraphicsContext = new LE::GraphicsContext();
+	//if (!m_GraphicsContext->Init(m_Window)) {
+	//	return SDL_APP_FAILURE;
+	//}
+	m_GraphicsContext = &LE::LeandroApplication::Get().GetContext();
 
 	// CAMERA! mudar variáveis se ficar mt ruim
-	m_Camera = new Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective, m_Window->GetWindowProperties());
+	//m_Camera = new Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective, m_Window->GetWindowProperties());
 
 	// Seta as variáveis do renderer
-	LE::Renderer3D::Init(m_GraphicsContext, m_Camera, &m_GlobalMeshLights);
+	//LE::Renderer3D::Init(m_GraphicsContext, m_Camera, &m_GlobalMeshLights);
 
-	m_BgColor = {0.2f, 0.2f, 0.2f};
-
-	// Initialize scripting
-	ScriptEngine::Init();
+	//m_BgColor = {0.2f, 0.2f, 0.2f};
 
 	return SDL_APP_CONTINUE;
 }
@@ -87,15 +85,14 @@ SDL_AppResult EditorApp::Init()
 ///////////////////////////////////////////////////////////
 void EditorApp::Shutdown() const
 {
-
+	// TODO MOVER ISSO PRA PARTE DE SOM/AUDIO SHUTDOWN
 	for (SDL_AudioStream* a : m_AudioStreams) {
 		SDL_DestroyAudioStream(a);
 	}
 
-	m_Window->ShutdownImGui();
-	LE::Renderer3D::Shutdown();
-	m_GraphicsContext->Shutdown();
-	m_Window->Shutdown();
+	//LE::Renderer3D::Shutdown();
+	//m_GraphicsContext->Shutdown();
+	//m_Window->Shutdown();
 
 	SDL_Quit();
 }
@@ -309,9 +306,9 @@ void EditorApp::ProcessMouseMotion(const SDL_Event* event)
 SDL_AppResult EditorApp::UpdateAndRender()
 {
 	//Calc delta Time
-	old_deltaTime = new_deltaTime;
-	new_deltaTime = SDL_GetPerformanceCounter();
-	deltaTime = (double)((new_deltaTime - old_deltaTime) * 1000 / (double)SDL_GetPerformanceFrequency());
+	//old_deltaTime = new_deltaTime;
+	//new_deltaTime = SDL_GetPerformanceCounter();
+	//deltaTime = (double)((new_deltaTime - old_deltaTime) * 1000 / (double)SDL_GetPerformanceFrequency());
 
 	// movimento de câmera (gambiarra esquilística removida)
 	if (m_bRMB && m_Camera) {
@@ -323,10 +320,6 @@ SDL_AppResult EditorApp::UpdateAndRender()
 		moveDir.y += static_cast<float>(GetIsKeyPressed(SDL_SCANCODE_Q) - GetIsKeyPressed(SDL_SCANCODE_E));
 
 		m_Camera->SetPos(m_Camera->GetPos() + moveDir * speed);
-	}
-
-	if (!m_Window->BeginImGui()) {
-		return SDL_APP_CONTINUE;
 	}
 
 	// Desenhar o gizmo aqui
@@ -439,7 +432,7 @@ SDL_AppResult EditorApp::UpdateAndRender()
 	// Atualiza a collisionEngine
 	PhysicsEngine::UpdateAndCheckCollision(m_GlobalMeshes);
 	if (!m_GameStarted || (m_GameSimulate && m_GameStarted)) {
-		PhysicsEngine::DrawDebugBoxes(m_GlobalMeshes, GetCamera(), LE::Renderer3D::UsePerspective);
+		//PhysicsEngine::DrawDebugBoxes(m_GlobalMeshes, GetCamera(), LE::Renderer3D::UsePerspective);
 	}
 	
 	// Roda a física
@@ -448,33 +441,31 @@ SDL_AppResult EditorApp::UpdateAndRender()
 	}
 
 	if (!m_GameStarted || m_GameSimulate) {
-		RenderUI();
+		//RenderUI();
 	}
 
-	ImGui::Render();
+	//ImGui::Render();
 
-	if (!m_GraphicsContext->BeginFrame()) {
-		return SDL_APP_CONTINUE; // ou failure, n sei
-	}
+	//if (!m_GraphicsContext->BeginFrame()) {
+	//	return SDL_APP_CONTINUE; // ou failure, n sei
+	//}
 
-	// Renderer3D:
-	LE::Renderer3D::BeginScene(m_BgColor);
+	//// Renderer3D:
+	//LE::Renderer3D::BeginScene(m_BgColor);
 
 	// Draw polygons
-	for (BaseMesh* m : m_GlobalMeshes) {
-		// Desnha 3D!!!!
-		if (m->GetType() != MeshTypes::Type2D && !(m->GetHiddenInGame() && m_GameStarted && !m_GameSimulate)) {
-			LE::Renderer3D::DrawMesh((Mesh&)*m);
-			//Renderer3D::DrawMeshGPU(static_cast<Mesh&>(*(m)), m_GraphicsContext->GetCommandBuffer(), renderPass3D);
-		}
-	}
+	//for (BaseMesh* m : m_GlobalMeshes) {
+	//	// Desnha 3D!!!!
+	//	if (m->GetType() != MeshTypes::Type2D && !(m->GetHiddenInGame() && m_GameStarted && !m_GameSimulate)) {
+	//		LE::Renderer3D::DrawMesh((Mesh&)*m);
+	//		//Renderer3D::DrawMeshGPU(static_cast<Mesh&>(*(m)), m_GraphicsContext->GetCommandBuffer(), renderPass3D);
+	//	}
+	//}
 
-	LE::Renderer3D::EndScene();
+	//LE::Renderer3D::EndScene();
 
-	m_GraphicsContext->EndFrame();
+	//m_GraphicsContext->EndFrame();
 
-	// imgui vai sair da window no futuro
-	m_Window->EndImGui(m_GraphicsContext);
 
 	return SDL_APP_CONTINUE;
 }

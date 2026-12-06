@@ -41,6 +41,8 @@ public:
 	inline int GetWidth() const { return m_Window->GetWidth(); }
 	inline int GetHeight() const { return m_Window->GetHeight(); }
 	inline bool GetGameStarted() const { return m_GameStarted; }
+	inline LE::Window* GetWindow() const { return m_Window; }
+	inline LE::GraphicsContext* GetContext() const { return m_GraphicsContext; }
 	inline Camera* GetCamera() const { return m_Camera; }
 	
 	inline static glm::vec3& GetBGColor() { return m_BgColor; }

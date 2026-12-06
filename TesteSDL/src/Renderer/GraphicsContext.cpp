@@ -2,6 +2,7 @@
 #include <Core/Log.h>
 #include <SDL3/SDL.h>
 #include <Platform/Window.h>
+#include <imgui.h>
 
 bool LE::GraphicsContext::Init(Window* window)
 {
@@ -52,5 +53,11 @@ void LE::GraphicsContext::EndFrame()
 	SDL_SubmitGPUCommandBuffer(m_CommandBuffer);
 	m_CommandBuffer = nullptr;
 	m_SwapchainTexture = nullptr;
+
+	ImGuiIO& io = ImGui::GetIO();
+	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+		ImGui::UpdatePlatformWindows();
+		ImGui::RenderPlatformWindowsDefault();
+	}
 }
 

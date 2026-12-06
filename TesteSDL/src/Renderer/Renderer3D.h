@@ -54,7 +54,7 @@ namespace LE {
 	class Renderer3D {
 
 	public:
-		static void Init(GraphicsContext* context, Camera* camera, std::vector<MeshLight*>* lights);
+		static void Init();
 		static void CreateGPUPipeline();
 		static void Shutdown();
 
@@ -64,7 +64,7 @@ namespace LE {
 		static void DrawMeshGPU(Mesh& mesh, SDL_GPUCommandBuffer* commandBuffer, SDL_GPURenderPass* renderPass);
 	
 		// Ciclo de desenho 3D dentro de um frame
-		static void BeginScene(const glm::vec3& clearColor);
+		static void BeginScene(Camera* camera, const glm::vec3& clearColor);
 		static void DrawMesh(Mesh& mesh);
 		static void EndScene();
 		

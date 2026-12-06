@@ -1,9 +1,11 @@
 #include "Camera.h"
 #include <Platform/Window.h>
+#include <Core/Application.h>
 
-Camera::Camera(float nearP, float farP, float FOV, bool perspective, const LE::WindowProperties& window)
-	: m_Near(nearP), m_Far(farP), m_FOV(FOV), m_Perspective(perspective), m_Window(window)
-{
+Camera::Camera(float nearP, float farP, float FOV, bool perspective)
+	: m_Near(nearP), m_Far(farP), m_FOV(FOV), m_Perspective(perspective){
+	m_Window = &LE::LeandroApplication::Get().GetWindow().GetWindowProperties();
+
 	RecalculateViewMatrix();
 	RecalculateProjectionMatrix();
 	RecalculateMappingMatrix();
@@ -11,7 +13,7 @@ Camera::Camera(float nearP, float farP, float FOV, bool perspective, const LE::W
 
 void Camera::OnResize()
 {
-	if (m_Window.Width <= 0 || m_Window.Height <= 0) return;
+	if (m_Window->Width <= 0 || m_Window->Height <= 0) return;
 	RecalculateProjectionMatrix();
 	RecalculateMappingMatrix();
 }
@@ -52,14 +54,14 @@ void Camera::RecalculateViewMatrix()
 
 void Camera::RecalculateProjectionMatrix()
 {
-	if (m_Window.Width <= 0 || m_Window.Height <= 0) return;
+	if (m_Window->Width <= 0 || m_Window->Height <= 0) return;
 
 	// D = escala para converter a pirâmide de visão da câmera em um tronco de pirâmide
 	glm::mat4 matD(1.0f);
 
 	if (m_Perspective) {
 		m_Sv = m_dp * glm::tan(glm::radians(m_FOV / 2.0f));
-		m_Su = m_Sv * ((float)m_Window.Width / (float)m_Window.Height);
+		m_Su = m_Sv * ((float)m_Window->Width / (float)m_Window->Height);
 
 		matD = {
 			{m_dp/(m_Su*m_Far), 0.0f,               0.0f,       0.0f},
@@ -70,7 +72,7 @@ void Camera::RecalculateProjectionMatrix()
 	}
 	else {
 		m_Sv = m_OrthoSize; //(float)m_Window.Height / 2.0f;
-		m_Su = m_Sv * ((float)m_Window.Width / (float)m_Window.Height);
+		m_Su = m_Sv * ((float)m_Window->Width / (float)m_Window->Height);
 
 		matD = {
 			{1.0f/m_Su, 0.0f,      0.0f,       0.0f},
@@ -99,7 +101,7 @@ void Camera::RecalculateProjectionMatrix()
 
 void Camera::RecalculateMappingMatrix()
 {
-	if (m_Window.Width <= 0 || m_Window.Height <= 0) return;
+	if (m_Window->Width <= 0 || m_Window->Height <= 0) return;
 
 	// K = escala e translação de 0,5 para normalizar X, Y e Z
 	glm::mat4 matK = {
@@ -110,8 +112,8 @@ void Camera::RecalculateMappingMatrix()
 	};
 
 	// L = escala e translação para resolução da tela
-	m_Umax = (float)m_Window.Width - 1;
-	m_Vmax = (float)m_Window.Height - 1;
+	m_Umax = (float)m_Window->Width - 1;
+	m_Vmax = (float)m_Window->Height - 1;
 
 	glm::mat4 matL = {
 		{m_Umax, 0.0f,   0.0f, 0.0f},
@@ -175,8 +177,8 @@ bool Camera::SRU_SRT(const glm::vec3& coordSRU, glm::vec3& coordSRT) const
 // pra aquela que precisa do alvy ray inverso
 void Camera::SRT_SRU(float screenX, float screenY, glm::vec3& outOrigin, glm::vec3& outDirection) const
 {
-	float ndcX = (2.0f * screenX / (float)m_Window.Width) - 1.0f;
-	float ndcY = 1.0f - (2.0f * screenY / (float)m_Window.Height);
+	float ndcX = (2.0f * screenX / (float)m_Window->Width) - 1.0f;
+	float ndcY = 1.0f - (2.0f * screenY / (float)m_Window->Height);
 
 	glm::mat4 invViewProj = glm::inverse(m_ViewProjectionMatrix);
 

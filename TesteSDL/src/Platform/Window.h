@@ -11,18 +11,11 @@ namespace LE {
 	class GraphicsContext;
 	class Window {
 	public:
-		Window(const WindowProperties& props = WindowProperties()) : m_WindowProperties(props) {}
+		Window(const WindowProperties& props = WindowProperties());
 		~Window() = default;
 
-		int Init();
 		void Shutdown();
 		void Show();
-
-		// TODO: Remover quando criar ImGUILayer separado
-		void InitImGui(GraphicsContext* context);
-		void ShutdownImGui();
-		bool BeginImGui();
-		void EndImGui(GraphicsContext* context);
 	
 		void UpdateSize();
 		void SetRelativeMouseMode(bool enabled);

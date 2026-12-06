@@ -1,30 +1,45 @@
 #pragma once
-#include "EditorApp.h"
+#include "LayerStack.h"
+#include "Core/ImGuiLayer.h"
+
+#include "Platform/Window.h"
+#include "Renderer/GraphicsContext.h"
 
 // roubei da minha IC
-class LeandroApplication {
-public:
-	LeandroApplication();
-	virtual ~LeandroApplication();
+namespace LE {
+	class LeandroApplication {
+	public:
+		LeandroApplication();
+		virtual ~LeandroApplication();
 
-	virtual void OnStart() = 0;
+		void Run();
+		virtual void OnEvent(SDL_Event* event);
 
-	virtual void OnTick(double deltaTime) = 0;
-	virtual void OnEvent(SDL_Event* event) = 0;
+		void PushLayer(LE::Layer* layer);
+		void PushOverlay(LE::Layer* overlay);
 
-	static inline LeandroApplication& Get() { return *s_Instance; }
-	static inline EditorApp* GetEditor() { return s_Editor->Get(); }
-	inline SDL_Window& GetWindow() const { return *m_Window; }
+		virtual void OnTick(double deltaTime) {};
 
-private:
-	SDL_Window* m_Window;
-	bool m_Running = true;
-	float m_LastFrameTime = 0.0f;
+		static inline LeandroApplication& Get() { return *s_Instance; }
 
-	static LeandroApplication* s_Instance;
-	static EditorApp* s_Editor;
-};
+		inline Window& GetWindow() const { return *m_Window; }
+		inline GraphicsContext& GetContext() const { return *m_GraphicsContext; }
 
-LeandroApplication* CreateApplication();
+	private:
+		Window* m_Window = nullptr;
+		GraphicsContext* m_GraphicsContext = nullptr;
+		ImGuiLayer* m_ImGuiLayer;
 
+		LayerStack m_LayerStack;
 
+		bool m_Running = true;
+		float m_LastFrameTime = 0.0f;
+
+		float deltaTime = 0.0f;
+		float old_deltaTime = 0.0f, new_deltaTime = 0.0f;
+
+		static LeandroApplication* s_Instance;
+	};
+
+	LeandroApplication* CreateApplication();
+}

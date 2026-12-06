@@ -8,7 +8,7 @@ namespace LE {
 
 class Camera {
 public:
-	Camera(float nearP, float farP, float FOV, bool perspective, const LE::WindowProperties& window);
+	Camera(float nearP, float farP, float FOV, bool perspective);
 	~Camera() = default;
 
 	const glm::vec3& GetPos() const { return m_CameraPos; }
@@ -58,7 +58,7 @@ private:
 
 	float m_OrthoSize = 690.0f;
 
-	const LE::WindowProperties& m_Window;
+	LE::WindowProperties* m_Window = nullptr;
 	
 
 	// MATRIZES ALVY E OS ESQUILOS
