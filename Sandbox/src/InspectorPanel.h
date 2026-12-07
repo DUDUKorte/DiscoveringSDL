@@ -52,7 +52,9 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 	if (selectedEntity.HasComponent<LE::TransformComponent>()) {
 		if(ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderTranformComponent(selectedEntity);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
 			if (ImGui::Button("Remove Transform Component")) { selectedEntity.RemoveComponent<LE::TransformComponent>(); }
+			ImGui::PopStyleColor(1);
 		}
 	}else {
 		ImGui::Separator();
@@ -62,7 +64,9 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 	if (selectedEntity.HasComponent<LE::MaterialComponent>()) {
 		if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderMaterialComponent(selectedEntity);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
 			if (ImGui::Button("Remove Material Component")) { selectedEntity.RemoveComponent<LE::MaterialComponent>(); }
+			ImGui::PopStyleColor(1);
 		}
 	}else {
 		ImGui::Separator();
@@ -72,7 +76,9 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 	if (selectedEntity.HasComponent<LE::MeshComponent>()) {
 		if (ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderMeshComponent(selectedEntity);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
 			if (ImGui::Button("Remove Mesh Component")) { selectedEntity.RemoveComponent<LE::MeshComponent>(); }
+			ImGui::PopStyleColor(1);
 		}
 	}else {
 		ImGui::Separator();
@@ -86,7 +92,9 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 	if (selectedEntity.HasComponent<LE::LightComponent>()) {
 		if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderLightComponent(selectedEntity);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
 			if (ImGui::Button("Remove Light Component")) { selectedEntity.RemoveComponent<LE::LightComponent>(); }
+			ImGui::PopStyleColor(1);
 		}
 	}else {
 		ImGui::Separator();
@@ -96,7 +104,9 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 	if (selectedEntity.HasComponent<LE::ScriptComponent>()) {
 		if (ImGui::CollapsingHeader("Script", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderScriptComponent(selectedEntity);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
 			if (ImGui::Button("Remove Script Component")) { selectedEntity.RemoveComponent<LE::ScriptComponent>(); }
+			ImGui::PopStyleColor(1);
 		}
 	}else {
 		ImGui::Separator();
