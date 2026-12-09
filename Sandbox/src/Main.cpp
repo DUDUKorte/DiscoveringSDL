@@ -39,6 +39,26 @@ public:
 
 	void OnUpdate(float ts) override {
 		// App Iterate entra aqui
+		
+		// MOUSE:
+		if (m_RMBPressed) {
+			// locka o mouse no centro da tela
+			LockMouseToCenter();
+
+			// Movimento da câmera
+			glm::vec3 moveDir(0.0f);
+			moveDir += m_Camera->Get_U() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_D) - LE::Input::IsKeyPressed(SDL_SCANCODE_A));
+			moveDir += m_Camera->Get_N() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_W) - LE::Input::IsKeyPressed(SDL_SCANCODE_S));
+			moveDir.y += static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_Q) - LE::Input::IsKeyPressed(SDL_SCANCODE_E));
+			m_Camera->SetPos(m_Camera->GetPos() + moveDir * m_CameraSpeed * ts);
+		}
+
+
+
+
+
+
+
 		// Renderer3D:
 		LE::Renderer3D::BeginScene(m_Camera, m_BgColor);
 
@@ -83,7 +103,7 @@ public:
 			m_Camera->SetOrthoSize(m_Camera->GetOrthoSize());
 		}
 		glm::vec3 CamPos = m_Camera->GetPos();
-		if (ImGui::DragFloat3("Camera Position", glm::value_ptr(CamPos), 1.0f)) {
+		if (ImGui::DragFloat3("Camera Position", glm::value_ptr(CamPos), 0.01f)) {
 			m_Camera->SetPos(CamPos);
 		}
 
@@ -108,6 +128,53 @@ public:
 
 		// resto dos eventos
 
+
+		// MOUSE
+		if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { // BUTTON DOWN
+			if (event->button.button == 3) { // RMB
+				OnRightMouseButtonPressed();
+			}else if (event->button.button == 1) { // LMB
+				OnLeftMouseButtonPressed();
+			}
+		}else if (event->type == SDL_EVENT_MOUSE_BUTTON_UP) { // BUTTON UP
+			if (event->button.button == 3) { // RMB
+				OnRightMouseButtonReleased();
+			}else if (event->button.button == 1) { // LMB
+				OnLeftMouseButtonReleased();
+			}
+		}
+
+		else if (event->type == SDL_EVENT_MOUSE_MOTION) { // MOUSE MOTION
+			if (m_RMBPressed) {
+				glm::vec2 newRotation = m_Camera->GetRot() + glm::vec2(-event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
+				m_Camera->SetRot(newRotation);
+			}
+		}
+	}
+
+private:
+	void SetMouseHidden(bool hide) {
+		LE::LeandroApplication::Get().GetWindow().SetRelativeMouseMode(hide);
+	}
+
+	void LockMouseToCenter() {
+		LE::LeandroApplication::Get().GetWindow().WarpMouseToCenter();
+	}
+
+	void OnRightMouseButtonPressed(){
+		SetMouseHidden(true);
+		m_RMBPressed = true;
+	}
+	void OnRightMouseButtonReleased() {
+		SetMouseHidden(false);
+		m_RMBPressed = false;
+	}
+
+	void OnLeftMouseButtonPressed() {
+		m_LMBPressed = true;
+	}
+	void OnLeftMouseButtonReleased() {
+		m_LMBPressed = false;
 	}
 
 private:
@@ -119,6 +186,11 @@ private:
 	// imgui panels
 	ControlPanel m_ControlPanel;
 	InspectorPanel m_InspectorPanel;
+
+	// Controls
+	bool m_RMBPressed = false;
+	bool m_LMBPressed = false;
+	float m_CameraSpeed = 1.0f;
 };
 
 class Sandbox : public LE::LeandroApplication {

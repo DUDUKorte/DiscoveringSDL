@@ -20,7 +20,7 @@ namespace LE {
 
 	class Input {
 	public:
-		static bool IsKeyPressed(KeyCode key);
+		static bool IsKeyPressed(SDL_Scancode key);
 		static bool IsMouseButtonPressed(MouseCode button);
 		static glm::vec2 GetMousePosition();
 	};

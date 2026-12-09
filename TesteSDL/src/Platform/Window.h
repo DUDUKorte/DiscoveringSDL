@@ -25,9 +25,6 @@ namespace LE {
 		inline int GetHeight() const { return m_WindowProperties.Height; }
 		inline void* GetBackendWindow() const { return m_Window; }
 		inline WindowProperties& GetWindowProperties() { return m_WindowProperties; }
-
-	private:
-		void SetupCustomEditorStyle(float main_scale);
 	
 	private:
 		WindowProperties m_WindowProperties = {};
