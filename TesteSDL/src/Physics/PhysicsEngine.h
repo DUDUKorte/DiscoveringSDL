@@ -1,26 +1,34 @@
 #pragma once
-
 #include <Physics/BoundingBox.h>
-#include <Scene/BaseMesh.h>
-#include <Renderer/Camera.h>
+#include <Scene/Scene.h>
+#include <Scene/Components.h>
 
-struct WindowProperties;
+class Camera;
 
-class PhysicsEngine {
-public:
-	static void UpdateAndCheckCollision(const std::vector<BaseMesh*>& meshList);
+namespace LE {
 
-	static void ResolvePhysics(const std::vector<BaseMesh*>& meshList);
-	
-	static RaycastHit Raycast(glm::vec3 origin, glm::vec3 direction, float maxDist, BaseMesh* ignoreMesh, bool drawDebug = false, bool ignoreCollisionEnabled = false);
-	
-	static CollisionHit* CheckBBCollision(const BoundingBox& a, const BoundingBox& b);
+	class PhysicsEngine {
+	public:
+		static void UpdateAndCheckCollision(Scene* scene);
+		static void ResolvePhysics(Scene* scene);
 
-	static void DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const Camera* camera, bool usePerspective);
-	
-	static void DrawDebugBoxes(const std::vector<BaseMesh*>& meshList, const Camera* camera, bool usePerspective);
-	
-	static void UpdateWorldBB(BaseMesh* mesh);
-	
-private:
-};
+		static RaycastHit Raycast(
+			Scene* scene,
+			glm::vec3 origin,
+			glm::vec3 direction,
+			float maxDist,
+			entt::entity ignoreEntity = entt::null,
+			bool drawDebug = false,
+			bool ignoreCollisionEnabled = false,
+			const Camera* debugCamera = nullptr,
+			bool usePerspective = false
+		);
+
+		static void UpdateWorldBB(PhysicsComponent& physComp, const TransformComponent& transComp);
+		static bool CheckBBCollision(const BoundingBox& a, const BoundingBox& b, CollisionHit& outHit);
+
+		static void DrawDebugBoxes(Scene* scene, const Camera* camera, bool usePerspective);
+		static void DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const Camera* camera, bool usePerspective);
+	};
+
+}

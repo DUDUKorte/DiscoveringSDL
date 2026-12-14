@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include "Physics/BoundingBox.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "Assets/MeshAsset.h"
@@ -45,8 +46,6 @@ namespace LE {
 		bool HiddenInGame = false;
 		bool Visible = true;
 		std::shared_ptr<MeshAsset> RawMesh;
-		// Depois você troca por um AssetHandle/MeshAsset* do AssetManager
-		// Por enquanto, pode guardar aqui o ponteiro do GPU buffer/vertex count ou uma ref para sua Mesh
 	};
 
 	enum class LightType {
@@ -67,5 +66,16 @@ namespace LE {
 		bool TickEnabled = false;
 		bool InputEnabled = false;
 	};
+	 
+	struct PhysicsComponent {
+		bool SimulatePhysics = false;
+		bool CollisionEnabled = true;
+		CollisionChannel Channel = CollisionChannel::WorldStatic;
+		glm::vec3 Velocity = { 0.0f, 0.0f, 0.0f };
+		BoundingBox BB;
+
+		bool IsColliding() const { return !BB.OutHits.empty(); }
+	};
+
 
 }

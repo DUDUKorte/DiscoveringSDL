@@ -10,7 +10,7 @@ public:
 	void OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	void OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	void OnImGuiRenderEditorModes();
-	void OnImGuiRenderGameOpt();
+	bool OnImGuiRenderGameOpt();
 	void OnImGuiRenderRendererOpt(Camera* camera);
 	void OnImGuiRenderProjectOpt();
 private:
@@ -21,7 +21,7 @@ void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEnt
 {
 	OnImGuiRenderOutliner(activeScene, selectedEntity);
 	OnImGuiRenderCreateOpt(activeScene, selectedEntity);
-	OnImGuiRenderGameOpt();
+	//OnImGuiRenderGameOpt();
 	OnImGuiRenderRendererOpt(camera);
 }
 
@@ -117,14 +117,16 @@ void ControlPanel::OnImGuiRenderEditorModes()
 	ImGui::End();
 }
 
-void ControlPanel::OnImGuiRenderGameOpt()
+bool ControlPanel::OnImGuiRenderGameOpt()
 {
+	bool bReturning = false;
 	ImGuiIO& io = ImGui::GetIO(); (void)io;
 	ImGui::Begin("Control Panel");
 	ImGui::SeparatorText("Game Options");
 	if (ImGui::Button("PLAY!")) { //TODO GameStarted variable!!!!
 		LE_TRACE("Thank you for playing!");
 		//EventBeginPlay(true); // TODO
+		bReturning = true;
 	}
 	bool m_GameSimulate = false;
 	ImGui::Checkbox("Simulate", &m_GameSimulate); // TODO
@@ -132,6 +134,8 @@ void ControlPanel::OnImGuiRenderGameOpt()
 	// contador de fps
 	ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
 	ImGui::End();
+
+	return bReturning;
 }
 
 void ControlPanel::OnImGuiRenderRendererOpt(Camera* camera)

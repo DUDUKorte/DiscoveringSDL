@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <entt/entt.hpp>
+#include <memory>
 
 class Camera;
 
@@ -11,6 +12,9 @@ namespace LE {
 	class Scene {
 	public:
 		Scene() = default;
+		Scene(Scene& sceneCopy) {
+			m_Registry.swap(sceneCopy.Reg());
+		};
 		~Scene() = default;
 
 		Entity CreateEntity(const std::string& name = "Entity");
@@ -20,6 +24,7 @@ namespace LE {
 		void OnUpdateRuntime(float ts);
 
 		entt::registry& Reg() { return m_Registry; }
+		static std::unique_ptr<Scene> Copy(Scene* other);
 
 	private:
 		entt::registry m_Registry;

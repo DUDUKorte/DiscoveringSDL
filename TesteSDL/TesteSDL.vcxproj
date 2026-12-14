@@ -172,8 +172,6 @@
     <ClCompile Include="src\Core\Timestep.h" />
     <ClCompile Include="src\Renderer\GraphicsContext.cpp" />
     <ClCompile Include="src\Renderer\ShaderCompiler.cpp" />
-    <ClCompile Include="src\Scene\BaseMesh.cpp" />
-    <ClCompile Include="src\EditorApp.cpp" />
     <ClCompile Include="src\Scene\Scene.cpp" />
     <ClCompile Include="src\Scripting\ScriptEngine.cpp" />
     <ClCompile Include="src\Physics\PhysicsEngine.cpp" />
@@ -182,8 +180,6 @@
     <ClCompile Include="src\Renderer\Camera.cpp" />
     <ClCompile Include="src\Core\Log.cpp" />
     <ClCompile Include="src\Core\Application.cpp" />
-    <ClCompile Include="src\Scene\Mesh.cpp" />
-    <ClCompile Include="src\Scene\MeshLight.cpp" />
     <ClCompile Include="src\Renderer\Renderer3D.cpp" />
     <ClCompile Include="vendor\ImGuizmo\ImGuizmo.cpp" />
     <ClCompile Include="vendor\ImGui\imgui\backends\imgui_impl_sdl3.cpp" />
@@ -215,8 +211,6 @@
     <ClInclude Include="src\Core\LayerStack.h" />
     <ClInclude Include="src\Renderer\GraphicsContext.h" />
     <ClInclude Include="src\Renderer\ShaderCompiler.h" />
-    <ClInclude Include="src\Scene\BaseMesh.h" />
-    <ClInclude Include="src\EditorApp.h" />
     <ClInclude Include="src\Scripting\ScriptEngine.h" />
     <ClInclude Include="src\EntryPoint.h" />
     <ClInclude Include="src\LeandroEditor.h" />
@@ -232,8 +226,6 @@
     <ClInclude Include="src\CoreEditor.h" />
     <ClInclude Include="src\Core\LeandroMath.h" />
     <ClInclude Include="src\Core\Log.h" />
-    <ClInclude Include="src\Scene\Mesh.h" />
-    <ClInclude Include="src\Scene\MeshLight.h" />
     <ClInclude Include="src\Renderer\Renderer3D.h" />
     <ClInclude Include="vendor\ImGuizmo\ImGuizmo.h" />
     <ClInclude Include="vendor\ImGui\imgui\backends\imgui_impl_sdl3.h" />

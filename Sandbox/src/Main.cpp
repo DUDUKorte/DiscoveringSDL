@@ -13,6 +13,15 @@ public:
 		m_BgColor = { 0.2f, 0.2f, 0.2f };
 		m_ActiveScene = std::make_unique<LE::Scene>();
 
+		// SCRIPTS
+		LE::ScriptEngine::SetActiveCamera(m_Camera);
+		LE::ScriptEngine::SetBGColorPtr(&m_BgColor);
+		//LE::ScriptEngine::SetRestartGameCallback();
+
+
+
+
+		/// TESTES
 		auto dino = m_ActiveScene->CreateEntity("T-Rex");
 		dino.GetComponent<LE::TransformComponent>().Scale = { 1.0f, 1.0f, 1.0f };
 		dino.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/joel.obj";
@@ -53,29 +62,14 @@ public:
 			m_Camera->SetPos(m_Camera->GetPos() + moveDir * m_CameraSpeed * ts);
 		}
 
-
-
-
-
-
-
 		// Renderer3D:
 		LE::Renderer3D::BeginScene(m_Camera, m_BgColor);
-
-		std::vector<LE::GPULight> frameLights;
-		auto viewLights = m_ActiveScene->Reg().view<LE::TransformComponent, LE::LightComponent>();
-		for (auto [entityID, transformComp, lightComp] : viewLights.each()) {
-			LE::GPULight gpuLight;
-			gpuLight.posAndType = glm::vec4(transformComp.Position, static_cast<float>(lightComp.Type));
-			gpuLight.colorAndMaxDist = glm::vec4(lightComp.Color * lightComp.Intensity, lightComp.MaxDistance);
-			frameLights.push_back(gpuLight);
+		
+		if (m_GameStarted) {
+			m_ActiveScene->OnUpdateRuntime(ts);
 		}
-		LE::Renderer3D::SubmitLights(frameLights);
-
-		auto view = m_ActiveScene->Reg().view<LE::MeshComponent, LE::TransformComponent, LE::MaterialComponent>();
-		for (auto [entityID, meshComp, transComp, matComp] : view.each()) {
-			if (!meshComp.Visible) { continue; }
-			LE::Renderer3D::DrawMeshGPU(meshComp.RawMesh, transComp.GetTransform(), matComp);
+		else {
+			m_ActiveScene->OnUpdateEditor(ts, m_Camera);
 		}
 
 		LE::Renderer3D::EndScene();
@@ -113,23 +107,57 @@ public:
 		//m_ControlPanel.OnImGuiRender(m_ActiveScene, m_SelectedEntity, m_Camera);
 		m_ControlPanel.OnImGuiRenderOutliner(m_ActiveScene.get(), m_SelectedEntity);
 		m_ControlPanel.OnImGuiRenderCreateOpt(m_ActiveScene.get(), m_SelectedEntity);
-		m_ControlPanel.OnImGuiRenderGameOpt();
+		if (m_ControlPanel.OnImGuiRenderGameOpt()) {
+			OnBeginPlay();
+		}
 		m_ControlPanel.OnImGuiRenderRendererOpt(m_Camera);
 
 		// Inspector
 		m_InspectorPanel.OnImGuiRender(m_SelectedEntity);
+
+		// Draw debug boxes do physics engine
+		LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
+
+
+		/// Desenhos in-Game
+		if (m_GameStarted) {
+			auto scrpView = m_ActiveScene->Reg().view<LE::ScriptComponent>();
+			for (auto [entityID, scriptComp] : scrpView.each()) {
+				LE::ScriptEngine::OnUI({ entityID, m_ActiveScene.get() });
+			}
+		}
 	}
 
 	void OnEvent(SDL_Event* event) override {
 
 		// imgui lida primeiro com os eventos
 		ImGui_ImplSDL3_ProcessEvent(event);
-		if (ImGui::GetIO().WantCaptureMouse) { return; }
 
 		// resto dos eventos
 
+		/// TECLAS
+		if (event->type == SDL_EVENT_KEY_DOWN) {
+			switch (event->key.key) {
+			case SDLK_ESCAPE:
+				OnEndPlay();
+				break;
+			default:
+				break;
+			}
+		}
+
+		// INPUT DO JOGO, TUDO ABAIXO É IGNORADO
+		if (m_GameStarted) {
+			auto scrpView = m_ActiveScene->Reg().view<LE::ScriptComponent>();
+			for (auto [entityID, scriptComp] : scrpView.each()) {
+				LE::ScriptEngine::OnInput({ entityID, m_ActiveScene.get() }, event);
+			}
+			return;
+		}
 
 		// MOUSE
+		// esse é obrigatório antes de todos os eventos de mouse
+		if (ImGui::GetIO().WantCaptureMouse) { return; }
 		if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { // BUTTON DOWN
 			if (event->button.button == 3) { // RMB
 				OnRightMouseButtonPressed();
@@ -177,11 +205,43 @@ private:
 		m_LMBPressed = false;
 	}
 
+	void OnBeginPlay() {
+		if (!m_GameStarted) {
+			m_SelectedEntity = LE::Entity();
+			m_PausedScene = LE::Scene::Copy(m_ActiveScene.get());
+			std::swap(m_ActiveScene, m_PausedScene);
+			m_GameStarted = true;
+
+			// scripts
+			LE::ScriptEngine::SetActiveScene(m_ActiveScene.get());
+			//carregar os scripts de tds as entitys
+			auto scrpView = m_ActiveScene->Reg().view<LE::ScriptComponent>();
+			for (auto [entityID, scriptComp] : scrpView.each()) {
+				LE::ScriptEngine::LoadEntityScript({ entityID, m_ActiveScene.get() }, scriptComp.ScriptPath);
+				LE::ScriptEngine::OnBeginPlay({ entityID, m_ActiveScene.get() });
+			}
+		}
+	}
+	void OnEndPlay() {
+		if (m_GameStarted) {
+			m_SelectedEntity = LE::Entity();
+			std::swap(m_ActiveScene, m_PausedScene);
+			m_GameStarted = false;
+			LE::ScriptEngine::ClearEnvironments();
+			LE::ScriptEngine::SetActiveScene(m_ActiveScene.get());
+		}
+	}
+	void OnGameRestart() {
+		// aqui o jogo reiniciaria
+	}
+
 private:
 	Camera* m_Camera = nullptr;
 	std::unique_ptr<LE::Scene> m_ActiveScene;
+	std::unique_ptr<LE::Scene> m_PausedScene;
 	LE::Entity m_SelectedEntity;
 	glm::vec3 m_BgColor = { 0.2f, 0.2f, 0.2f };
+	bool m_GameStarted = false;
 
 	// imgui panels
 	ControlPanel m_ControlPanel;

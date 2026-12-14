@@ -16,6 +16,7 @@ private:
 	void OnImGuiRenderMeshComponent(LE::Entity& selectedEntity);
 	void OnImGuiRenderLightComponent(LE::Entity& selectedEntity);
 	void OnImGuiRenderScriptComponent(LE::Entity& selectedEntity);
+	void OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity);
 
 };
 
@@ -48,7 +49,8 @@ void InspectorPanel::OnImGuiRenderName(LE::Entity& selectedEntity)
 void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 {
 	ImGui::SeparatorText("Components");
-
+	
+	// TRANSFORM COMPONENT
 	if (selectedEntity.HasComponent<LE::TransformComponent>()) {
 		if(ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderTranformComponent(selectedEntity);
@@ -61,6 +63,7 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 		if (ImGui::Button("Add Transform")) { selectedEntity.AddComponent<LE::TransformComponent>(); }
 	}
 
+	// MATERIAL COMPONENT
 	if (selectedEntity.HasComponent<LE::MaterialComponent>()) {
 		if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderMaterialComponent(selectedEntity);
@@ -73,6 +76,7 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 		if (ImGui::Button("Add Material")) { selectedEntity.AddComponent<LE::MaterialComponent>(); }
 	}
 
+	// MESH COMPONENT
 	if (selectedEntity.HasComponent<LE::MeshComponent>()) {
 		if (ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderMeshComponent(selectedEntity);
@@ -86,9 +90,17 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 			selectedEntity.AddComponent<LE::MeshComponent>();
 			selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/cubo.obj";
 			selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/cubo.obj");
+
+			if (selectedEntity.HasComponent<LE::PhysicsComponent>()) {
+				LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
+				LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
+				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
+				physComp.BB.localMax = meshComp.RawMesh->LocalMax;
+			}
 		}
 	}
 
+	// LIGHT COMPONENT
 	if (selectedEntity.HasComponent<LE::LightComponent>()) {
 		if (ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderLightComponent(selectedEntity);
@@ -101,6 +113,7 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 		if (ImGui::Button("Add Light")) { selectedEntity.AddComponent<LE::LightComponent>(); }
 	}
 
+	// SCRIPT COMPONENT
 	if (selectedEntity.HasComponent<LE::ScriptComponent>()) {
 		if (ImGui::CollapsingHeader("Script", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderScriptComponent(selectedEntity);
@@ -110,8 +123,37 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 		}
 	}else {
 		ImGui::Separator();
-		if (ImGui::Button("Add Script")) { selectedEntity.AddComponent<LE::ScriptComponent>(); }
+		if (ImGui::Button("Add Script")) {
+			std::string path = LE::AssetManager::OpenLuaFileDialog();
+			if (!path.empty()) {
+				selectedEntity.AddComponent<LE::ScriptComponent>();
+				selectedEntity.GetComponent<LE::ScriptComponent>().ScriptPath = path;
+			}
+		}
 	}
+
+	// PHYSICS COMPONENT
+	if (selectedEntity.HasComponent<LE::PhysicsComponent>()) {
+		if (ImGui::CollapsingHeader("Physics", ImGuiTreeNodeFlags_DefaultOpen)) {
+			OnImGuiRenderPhysicsComponent(selectedEntity);
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
+			if (ImGui::Button("Remove Physics Component")) { selectedEntity.RemoveComponent<LE::PhysicsComponent>(); }
+			ImGui::PopStyleColor(1);
+		}
+	}
+	else {
+		ImGui::Separator();
+		if (ImGui::Button("Add Physics")) { 
+			selectedEntity.AddComponent<LE::PhysicsComponent>();
+			LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
+			if (selectedEntity.HasComponent<LE::MeshComponent>()) {
+				LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
+				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
+				physComp.BB.localMax = meshComp.RawMesh->LocalMax;
+			}
+		}
+	}
+
 }
 
 void InspectorPanel::OnImGuiRenderTranformComponent(LE::Entity& selectedEntity)
@@ -146,9 +188,15 @@ void InspectorPanel::OnImGuiRenderMeshComponent(LE::Entity& selectedEntity)
 		if (!path.empty()) {
 			meshComp.RawMesh = LE::AssetManager::LoadMesh(path);
 			meshComp.ObjPath = path;
+
+			// Atualiza a bounding box da mesh
+			if (selectedEntity.HasComponent<LE::PhysicsComponent>()) {
+				LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
+				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
+				physComp.BB.localMax = meshComp.RawMesh->LocalMax;
+			}
 		}
 	}
-
 }
 
 void InspectorPanel::OnImGuiRenderLightComponent(LE::Entity& selectedEntity)
@@ -182,6 +230,25 @@ void InspectorPanel::OnImGuiRenderScriptComponent(LE::Entity& selectedEntity)
 	ImGui::Checkbox("Tick", &scriptComp.TickEnabled);
 	ImGui::Checkbox("Input", &scriptComp.InputEnabled);
 
-	// TODO ASSIGN/CHANGE SCRIPT!!!
+	if (ImGui::Button("Change Script")) {
+		std::string path = LE::AssetManager::OpenLuaFileDialog();
+		if (!path.empty()) {
+			scriptComp.ScriptPath = path;
+		}
+	}
+}
 
+void InspectorPanel::OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity)
+{
+	LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
+
+
+	ImGui::Checkbox("Simulate Physics", &physComp.SimulatePhysics);
+	ImGui::Checkbox("Collision Enabled", &physComp.CollisionEnabled);
+
+	const char* channels[] = { "WorldStatic", "PlayerMesh", "TriggerMesh" };
+	int currentChannel = static_cast<int>(physComp.Channel);
+	if (ImGui::Combo("Collision Channel", &currentChannel, channels, IM_ARRAYSIZE(channels))) {
+		physComp.Channel = static_cast<LE::CollisionChannel>(currentChannel);
+	}
 }

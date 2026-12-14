@@ -13,7 +13,6 @@ namespace LE {
 		// Window
 		m_Window = new Window();
 		m_Window->Show();
-		//m_Window = s_Editor->GetWindow();
 
 		// renderer
 		// context
@@ -21,7 +20,6 @@ namespace LE {
 		if (!m_GraphicsContext->Init(m_Window)) {
 			// ERROR
 		}
-		//m_GraphicsContext = s_Editor->GetContext();
 		
 		LE::Renderer3D::Init();
 
@@ -38,6 +36,7 @@ namespace LE {
 	LeandroApplication::~LeandroApplication() {
 		m_LayerStack.~LayerStack();
 
+		ScriptEngine::Shutdown();
 		AssetManager::Shutdown();
 		Renderer3D::Shutdown();
 		m_GraphicsContext->Shutdown();

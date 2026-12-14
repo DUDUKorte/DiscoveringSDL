@@ -90,10 +90,10 @@ public:
 	inline sol::environment& GetLuaEnv() { return m_LuaEnv; }
 	inline bool& GetHiddenInGame() { return m_HiddenInGame; }
 	inline bool& GetCollision() { return m_CollisionEnabled; }
-	inline bool IsColliding() const { return !m_BoundingBox.OutHits.empty(); }
+	//inline bool IsColliding() const { return !m_BoundingBox.OutHits.empty(); }
 	inline bool& IsDirty() { return m_IsDirty; }
 	inline bool& GetSimulatePhysics() { return m_SimulatePhysics; }
-	BoundingBox& GetBoundingBox() { return m_BoundingBox; }
+	//BoundingBox& GetBoundingBox() { return m_BoundingBox; }
 
 	// setters
 	inline void MarkDirty() { m_IsDirty = true; for (auto* m : m_SubMeshes) { m->MarkDirty(); } }
@@ -163,6 +163,6 @@ protected:
 
 	// BoundingBox // Colisão // física
 	bool m_CollisionEnabled = false;
-	BoundingBox m_BoundingBox;
+	//BoundingBox m_BoundingBox;
 	bool m_SimulatePhysics = false;
 };
