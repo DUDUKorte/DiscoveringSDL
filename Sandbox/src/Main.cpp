@@ -72,6 +72,8 @@ public:
 			m_ActiveScene->OnUpdateEditor(ts, m_Camera);
 		}
 
+
+
 		LE::Renderer3D::EndScene();
 	}
 
@@ -111,6 +113,7 @@ public:
 			OnBeginPlay();
 		}
 		m_ControlPanel.OnImGuiRenderRendererOpt(m_Camera);
+		m_ControlPanel.OnImGuiRenderProjectOpt(m_ActiveScene.get());
 
 		// Inspector
 		m_InspectorPanel.OnImGuiRender(m_SelectedEntity);
@@ -135,24 +138,32 @@ public:
 
 		// resto dos eventos
 
-		/// TECLAS
-		if (event->type == SDL_EVENT_KEY_DOWN) {
-			switch (event->key.key) {
-			case SDLK_ESCAPE:
-				OnEndPlay();
-				break;
-			default:
-				break;
-			}
-		}
 
 		// INPUT DO JOGO, TUDO ABAIXO É IGNORADO
 		if (m_GameStarted) {
+			if (event->key.key == SDLK_ESCAPE) {
+				OnEndPlay();
+			}
+
 			auto scrpView = m_ActiveScene->Reg().view<LE::ScriptComponent>();
 			for (auto [entityID, scriptComp] : scrpView.each()) {
 				LE::ScriptEngine::OnInput({ entityID, m_ActiveScene.get() }, event);
 			}
 			return;
+		}
+
+		/// TECLAS
+		if (event->type == SDL_EVENT_KEY_DOWN) {
+			switch (event->key.key) {
+			case SDLK_ESCAPE:
+				OnDeleteSelectedEntt();
+				break;
+			case SDLK_DELETE:
+				OnDeleteSelectedEntt();
+				break;
+			default:
+				break;
+			}
 		}
 
 		// MOUSE
@@ -233,6 +244,21 @@ private:
 	}
 	void OnGameRestart() {
 		// aqui o jogo reiniciaria
+	}
+
+	void OnDeleteSelectedEntt() {
+		if (m_SelectedEntity) {
+			m_SelectedEntity.AddComponent<LE::DeleteEntt>();
+			m_SelectedEntity = LE::Entity();
+		}
+	}
+	void OnDeleteEntt(LE::Entity entity) {
+		if (entity) {
+			entity.AddComponent<LE::DeleteEntt>();
+			if (m_SelectedEntity == entity) {
+				m_SelectedEntity = LE::Entity();
+			}
+		}
 	}
 
 private:

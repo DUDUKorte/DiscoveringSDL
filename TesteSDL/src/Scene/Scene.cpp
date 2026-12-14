@@ -6,6 +6,12 @@
 
 namespace LE {
 
+	void Scene::Clear()
+	{
+		m_Registry.clear();
+		m_Registry = entt::registry();
+	}
+
 	Entity Scene::CreateEntity(const std::string& name)
 	{
 		Entity entity = { m_Registry.create(), this };
@@ -47,6 +53,12 @@ namespace LE {
 				? m_Registry.get<MaterialComponent>(entityID)
 				: MaterialComponent{};
 			LE::Renderer3D::DrawMeshGPU(meshComp.RawMesh, transComp.GetTransform(), matComp);
+		}
+
+		// 3. deletar todas as entities marcadas pra deletar
+		auto viewDel = Reg().view<LE::DeleteEntt>();
+		for (auto [entityID, DelComp] : viewDel.each()) {
+			DestroyEntity({ entityID, this });
 		}
 	}
 

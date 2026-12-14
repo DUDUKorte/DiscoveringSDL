@@ -77,5 +77,9 @@ namespace LE {
 		bool IsColliding() const { return !BB.OutHits.empty(); }
 	};
 
+	// componente usado pra deletar as entidades
+	struct DeleteEntt {
+		bool deleted = false;
+	};
 
 }

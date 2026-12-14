@@ -12,10 +12,8 @@ namespace LE {
 	class Scene {
 	public:
 		Scene() = default;
-		Scene(Scene& sceneCopy) {
-			m_Registry.swap(sceneCopy.Reg());
-		};
 		~Scene() = default;
+		void Clear();
 
 		Entity CreateEntity(const std::string& name = "Entity");
 		void DestroyEntity(Entity entity);

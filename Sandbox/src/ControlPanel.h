@@ -1,6 +1,7 @@
 #pragma once
 #include <LeandroEditor.h>
 #include <imgui.h>
+#include "Scene/SceneSerializer.h"
 
 class ControlPanel {
 public:
@@ -12,7 +13,7 @@ public:
 	void OnImGuiRenderEditorModes();
 	bool OnImGuiRenderGameOpt();
 	void OnImGuiRenderRendererOpt(Camera* camera);
-	void OnImGuiRenderProjectOpt();
+	void OnImGuiRenderProjectOpt(LE::Scene* activeScene);
 private:
 
 };
@@ -161,14 +162,28 @@ void ControlPanel::OnImGuiRenderRendererOpt(Camera* camera)
 	ImGui::End();
 }
 
-void ControlPanel::OnImGuiRenderProjectOpt()
+void ControlPanel::OnImGuiRenderProjectOpt(LE::Scene* activeScene)
 {
+	ImGui::Begin("Control Panel");
+	ImGui::SeparatorText("Project Options");
+
 	if (ImGui::Button("Save Project")) {
 		//OpenSaveProjectDialog(m_WindowProperties.Window);
 		//SaveProject(); // TODO
+		std::string path = LE::AssetManager::OpenSaveProjectDialog();
+		if (!path.empty()) {
+			LE::SceneSerializer::Serialize(activeScene, path);
+		}
 	}
 	if (ImGui::Button("Load Project")) {
 		//OpenSaveProjectDialog(m_WindowProperties.Window);
-		//LoadProject(); //TODO
+		//LoadProject(); // TODO
+		std::string path = LE::AssetManager::OpenLoadProjectDialog();
+		if (!path.empty()) {
+			activeScene->Clear();
+			LE::SceneSerializer::Deserialize(activeScene, path);
+		}
+
 	}
+	ImGui::End();
 }
