@@ -9,6 +9,8 @@
 #include "Renderer/Renderer3D.h"
 
 #include "Assets/AssetManager.h"
+#include "Scripting/ScriptEngine.h"
+#include "Physics/PhysicsEngine.h"
 
 #include "Scene/Scene.h"
 #include "Scene/Components.h"

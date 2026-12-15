@@ -2,6 +2,7 @@
 #include "Core/Log.h"
 #include "Renderer/Renderer3D.h"
 #include "Assets/AssetManager.h"
+#include "Scripting/ScriptEngine.h"
 
 namespace LE {
 	LeandroApplication* LeandroApplication::s_Instance = nullptr;

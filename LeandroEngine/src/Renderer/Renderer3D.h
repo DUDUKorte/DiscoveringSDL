@@ -1,8 +1,6 @@
 #pragma once
 #include <SDL3/SDL.h>
 #include <vector>
-#include "Scene/Mesh.h"
-#include "EditorApp.h"
 #include "Camera.h"
 
 #include "GraphicsContext.h"
@@ -74,13 +72,11 @@ namespace LE {
 
 		// Ciclo de desenho 3D dentro de um frame
 		static void BeginScene(Camera* camera, const glm::vec3& clearColor);
-		static void DrawMesh(Mesh& mesh);
 		static void EndScene();
 		
 		static void UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices);
 		static void ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh);
 
-		static std::vector<MeshLight*>* SceneLights;
 		static Camera* MainCamera;
 		static glm::vec3 AmbientLight;
 		static LightAlgorithms LightAlgorithm;

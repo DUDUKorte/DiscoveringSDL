@@ -164,12 +164,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="src\Assets\AssetManager.cpp" />
-    <ClCompile Include="src\Assets\Importer.cpp" />
-    <ClCompile Include="src\Core\Events.cpp" />
     <ClCompile Include="src\Core\ImGuiLayer.cpp" />
     <ClCompile Include="src\Core\Layer.cpp" />
     <ClCompile Include="src\Core\LayerStack.cpp" />
-    <ClCompile Include="src\Core\Timestep.h" />
     <ClCompile Include="src\Renderer\GraphicsContext.cpp" />
     <ClCompile Include="src\Renderer\ShaderCompiler.cpp" />
     <ClCompile Include="src\Scene\Scene.cpp" />
@@ -202,11 +199,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Assets\AssetManager.h" />
-    <ClInclude Include="src\Assets\Importer.h" />
     <ClInclude Include="src\Assets\MeshAsset.h" />
     <ClInclude Include="src\Audio\AudioEngine.h" />
     <ClInclude Include="src\Core\Application.h" />
-    <ClInclude Include="src\Core\Events.h" />
     <ClInclude Include="src\Core\ImGuiLayer.h" />
     <ClInclude Include="src\Core\Layer.h" />
     <ClInclude Include="src\Core\LayerStack.h" />
@@ -224,7 +219,6 @@
     <ClInclude Include="src\Scene\Entity.h" />
     <ClInclude Include="src\Scene\Scene.h" />
     <ClInclude Include="src\Scene\SceneSerializer.h" />
-    <ClInclude Include="src\CoreEditor.h" />
     <ClInclude Include="src\Core\LeandroMath.h" />
     <ClInclude Include="src\Core\Log.h" />
     <ClInclude Include="src\Renderer\Renderer3D.h" />

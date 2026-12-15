@@ -1,6 +1,5 @@
 #pragma once
 #include "Core/LeandroMath.h"
-#include <CoreEditor.h>
 
 namespace LE {
 	struct WindowProperties;

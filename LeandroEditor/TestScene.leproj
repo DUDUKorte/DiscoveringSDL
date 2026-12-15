@@ -1,0 +1,76 @@
+{
+    "Entities": [
+        {
+            "LightComponent": {
+                "Color": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "Intensity": 1.0,
+                "MaxDistance": 500.0,
+                "Type": 0
+            },
+            "NameComponent": {
+                "Name": "LightTest"
+            },
+            "TransformComponent": {
+                "Position": [
+                    10.0,
+                    30.0,
+                    -300.0
+                ],
+                "Rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            }
+        },
+        {
+            "MaterialComponent": {
+                "AffectedByLights": true,
+                "Ambient": 0.20000000298023224,
+                "BaseColor": [
+                    0.4000000059604645,
+                    0.4000000059604645,
+                    0.4000000059604645
+                ],
+                "Diffuse": 0.699999988079071,
+                "Shininess": 32.0,
+                "Specular": 0.5
+            },
+            "MeshComponent": {
+                "HiddenInGame": false,
+                "ObjPath": "./Assets/joel.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "T-Rex"
+            },
+            "TransformComponent": {
+                "Position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            }
+        }
+    ],
+    "Scene": "Untitled"
+}

@@ -2,6 +2,8 @@
 #include "Scene.h"
 #include "Entity.h"
 #include "Components.h"
+#include "Physics/PhysicsEngine.h"
+#include "Scripting/ScriptEngine.h"
 #include "Renderer/Renderer3D.h"
 
 namespace LE {

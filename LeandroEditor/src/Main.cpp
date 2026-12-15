@@ -17,33 +17,6 @@ public:
 		LE::ScriptEngine::SetActiveCamera(m_Camera);
 		LE::ScriptEngine::SetBGColorPtr(&m_BgColor);
 		//LE::ScriptEngine::SetRestartGameCallback();
-
-
-
-
-		/// TESTES
-		auto dino = m_ActiveScene->CreateEntity("T-Rex");
-		dino.GetComponent<LE::TransformComponent>().Scale = { 1.0f, 1.0f, 1.0f };
-		dino.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/joel.obj";
-		dino.AddComponent<LE::MaterialComponent>().BaseColor = { 0.4f, 0.4f, 0.4f };
-		dino.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/joel.obj");
-
-		auto luzTeste = m_ActiveScene->CreateEntity("LightTest");
-		luzTeste.GetComponent<LE::TransformComponent>().Position = { 10.0f, 30.0f, -300.0f };
-		luzTeste.AddComponent<LE::LightComponent>().Type = LE::LightType::Directional;
-
-		// Teste de consumo de memória (Asset Cache)
-		//for (int y = -720; y < 720; y += 300) {
-		//	for (int x = -1280; x < 1280; x += 300) {
-		//		auto dino = m_ActiveScene->CreateEntity("T-Rex " + std::to_string(x) + " , " + std::to_string(y));
-		//		dino.GetComponent<LE::TransformComponent>().Scale = { 30.0f, 30.0f, 30.0f };
-		//		dino.GetComponent<LE::TransformComponent>().Position = { x, y, 30.0f };
-		//		dino.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/joel.obj";
-		//		dino.AddComponent<LE::MaterialComponent>().BaseColor = { 1.0f, 0.4f, 0.4f };
-		//		dino.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/joel.obj");
-		//	}
-		//}
-
 	}
 
 	void OnUpdate(float ts) override {

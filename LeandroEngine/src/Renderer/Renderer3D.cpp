@@ -12,7 +12,6 @@
 namespace LE {
 	SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
 
-	std::vector<MeshLight*>* Renderer3D::SceneLights = nullptr;
 	glm::vec3 Renderer3D::AmbientLight = { 0.2f, 0.2f, 0.2f };
 	LightAlgorithms Renderer3D::LightAlgorithm = Constant;
 
@@ -165,7 +164,6 @@ namespace LE {
 	// tudo comentado aqui já
 	void Renderer3D::Init()
 	{
-		SceneLights = nullptr;
 		s_GraphicsContext = &LeandroApplication::Get().GetContext();
 		MainCamera = nullptr;
 
@@ -471,11 +469,6 @@ namespace LE {
 		// abre o renderPass, vincula o pipelline e aí desenha oq quiser (no caso, as meshes)
 		s_RenderPass = SDL_BeginGPURenderPass(s_GraphicsContext->GetCommandBuffer(), &colorTarget, 1, &depthTarget);
 		SDL_BindGPUGraphicsPipeline(s_RenderPass, Renderer3D::DefaultPipeline);
-	}
-
-	void Renderer3D::DrawMesh(Mesh& mesh)
-	{
-		//DrawMeshGPU(mesh, s_GraphicsContext->GetCommandBuffer(), s_RenderPass);
 	}
 
 	void Renderer3D::EndScene()
