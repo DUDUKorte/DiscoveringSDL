@@ -1,8 +1,12 @@
 #pragma once
 #include <LeandroEditor.h>
 #include <imgui.h>
+#include <ImGuizmo.h>
 #include <filesystem>
 #include "Scene/SceneSerializer.h"
+
+enum class GuizmoOperation { None = 0, Translate, Rotate, Scale };
+enum class GuizmoMode { Global = 0, Local };
 
 class ControlPanel {
 public:
@@ -11,20 +15,24 @@ public:
 	void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera);
 	void OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	void OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
-	void OnImGuiRenderEditorModes();
+	void OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
 	bool OnImGuiRenderGameOpt();
 	void OnImGuiRenderRendererOpt(Camera* camera);
 	void OnImGuiRenderProjectOpt(LE::Scene* activeScene);
+	// aimeudeusquefuncaogigante
+	void OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
 private:
-
+	bool m_AltDuplicated = false;
 };
 
 void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera)
 {
 	OnImGuiRenderOutliner(activeScene, selectedEntity);
 	OnImGuiRenderCreateOpt(activeScene, selectedEntity);
-	//OnImGuiRenderGameOpt();
+	//OnImGuiRenderEditorModes();
+	OnImGuiRenderGameOpt();
 	OnImGuiRenderRendererOpt(camera);
+	OnImGuiRenderProjectOpt(activeScene);
 }
 
 
@@ -112,10 +120,23 @@ void ControlPanel::OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& se
 	ImGui::End();
 }
 
-void ControlPanel::OnImGuiRenderEditorModes()
+void ControlPanel::OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
 {
 	ImGui::Begin("Control Panel");
 	ImGui::SeparatorText("Editor Modes"); // TODO
+
+	const char* operations[] = { "None", "Translate", "Rotate", "Scale" };
+	int currentOperation = static_cast<int>(guizmoOp);
+	if (ImGui::Combo("Guizmo Operation", &currentOperation, operations, IM_ARRAYSIZE(operations))) {
+		guizmoOp = static_cast<GuizmoOperation>(currentOperation);
+	}
+
+	const char* modes[] = { "Global", "Local" };
+	int currentMode = static_cast<int>(guizmoMode);
+	if (ImGui::Combo("Guizmo Mode", &currentMode, modes, IM_ARRAYSIZE(modes))) {
+		guizmoMode = static_cast<GuizmoMode>(currentMode);
+	}
+
 	ImGui::End();
 }
 
@@ -187,4 +208,87 @@ void ControlPanel::OnImGuiRenderProjectOpt(LE::Scene* activeScene)
 
 	}
 	ImGui::End();
+}
+
+void ControlPanel::OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
+{
+	ImGuizmo::OPERATION imGuizmoOperation = ImGuizmo::TRANSLATE;
+	ImGuizmo::MODE imGuizmoMode = ImGuizmo::WORLD;
+	
+	switch (guizmoOp) {
+	case GuizmoOperation::None:
+		return; break;
+	case GuizmoOperation::Translate:
+		imGuizmoOperation = ImGuizmo::TRANSLATE; break;
+	case GuizmoOperation::Rotate:
+		imGuizmoOperation = ImGuizmo::ROTATE; break;
+	case GuizmoOperation::Scale:
+		imGuizmoOperation = ImGuizmo::SCALE; break;
+	default: break;
+	}
+
+	switch (guizmoMode) {
+	case GuizmoMode::Global:
+		imGuizmoMode = ImGuizmo::WORLD; break;
+	case GuizmoMode::Local:
+		imGuizmoMode = ImGuizmo::LOCAL; break;
+	default: break;
+	}
+
+	ImGuizmo::SetOrthographic(!LE::Renderer3D::UsePerspective);
+
+	ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
+
+	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+	ImGuizmo::SetRect(mainViewport->Pos.x, mainViewport->Pos.y, mainViewport->Size.x, mainViewport->Size.y);
+
+	// DESGAMBIARRADO: aogra pega matrizes do alvy ray em vez de calcular tudo sempre 
+	const glm::mat4& viewMatrix = camera->GetViewMatrix();
+	const glm::mat4& projMatrix = camera->GetProjectionMatrix();
+	glm::mat4 modelMatrix(1.0f);
+
+	//ImGuizmo::DrawGrid(glm::value_ptr(viewMatrix), glm::value_ptr(projMatrix), glm::value_ptr(modelMatrix), 100.0f);
+
+	LE::TransformComponent* transComp = &selectedEntity.GetComponent<LE::TransformComponent>();
+	ImGuizmo::RecomposeMatrixFromComponents(
+		glm::value_ptr(transComp->Position),
+		glm::value_ptr(transComp->Rotation),
+		glm::value_ptr(transComp->Scale),
+		glm::value_ptr(modelMatrix));
+
+	ImGuizmo::Manipulate(
+		glm::value_ptr(viewMatrix),
+		glm::value_ptr(projMatrix),
+		imGuizmoOperation,
+		imGuizmoMode,
+		glm::value_ptr(modelMatrix));
+
+	if (ImGuizmo::IsUsing()) {
+		if (LE::Input::IsKeyPressed(SDL_SCANCODE_LALT) && !m_AltDuplicated) {
+			m_AltDuplicated = true;
+			selectedEntity = activeScene->CloneEntity({ selectedEntity, activeScene });
+
+			transComp = &selectedEntity.GetComponent<LE::TransformComponent>();
+			ImGuizmo::RecomposeMatrixFromComponents(
+				glm::value_ptr(transComp->Position),
+				glm::value_ptr(transComp->Rotation),
+				glm::value_ptr(transComp->Scale),
+				glm::value_ptr(modelMatrix));
+
+			ImGuizmo::Manipulate(
+				glm::value_ptr(viewMatrix),
+				glm::value_ptr(projMatrix),
+				imGuizmoOperation,
+				imGuizmoMode,
+				glm::value_ptr(modelMatrix));
+		}
+		ImGuizmo::DecomposeMatrixToComponents(
+			glm::value_ptr(modelMatrix),
+			glm::value_ptr(transComp->Position),
+			glm::value_ptr(transComp->Rotation),
+			glm::value_ptr(transComp->Scale));
+	}
+	else {
+		m_AltDuplicated = false;
+	}
 }

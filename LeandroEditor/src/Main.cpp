@@ -17,7 +17,7 @@ public:
 		// SCRIPTS
 		LE::ScriptEngine::SetActiveCamera(m_Camera);
 		LE::ScriptEngine::SetBGColorPtr(&m_BgColor);
-		//LE::ScriptEngine::SetRestartGameCallback();
+		LE::ScriptEngine::SetRestartGameCallback([this]() { OnGameRestart(); });
 	}
 
 	void OnUpdate(float ts) override {
@@ -86,6 +86,7 @@ public:
 		if (m_ControlPanel.OnImGuiRenderGameOpt()) {
 			OnBeginPlay();
 		}
+		m_ControlPanel.OnImGuiRenderEditorModes(m_GuizmoOperation, m_GuizmoMode);
 		m_ControlPanel.OnImGuiRenderRendererOpt(m_Camera);
 		m_ControlPanel.OnImGuiRenderProjectOpt(m_ActiveScene.get());
 
@@ -95,61 +96,9 @@ public:
 		// Draw debug boxes do physics engine
 		LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
 		
-		/// DRAW GIZMO
+		/// DRAW GuIZMO
 		if (m_Camera && !m_GameStarted && m_SelectedEntity && !m_RMBPressed) {
-			ImGuizmo::SetOrthographic(!LE::Renderer3D::UsePerspective);
-
-			ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
-
-			ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-			ImGuizmo::SetRect(mainViewport->Pos.x, mainViewport->Pos.y, mainViewport->Size.x, mainViewport->Size.y);
-
-			// DESGAMBIARRADO: aogra pega matrizes do alvy ray em vez de calcular tudo sempre 
-			const glm::mat4& viewMatrix = m_Camera->GetViewMatrix();
-			const glm::mat4& projMatrix = m_Camera->GetProjectionMatrix();
-
-			glm::mat4 modelMatrix;
-			LE::TransformComponent& transComp = m_SelectedEntity.GetComponent<LE::TransformComponent>();
-			ImGuizmo::RecomposeMatrixFromComponents(
-				glm::value_ptr(transComp.Position),
-				glm::value_ptr(transComp.Rotation),
-				glm::value_ptr(transComp.Scale),
-				glm::value_ptr(modelMatrix));
-
-			ImGuizmo::Manipulate(
-				glm::value_ptr(viewMatrix),
-				glm::value_ptr(projMatrix),
-				m_GuizmoOperation,
-				m_GuizmoMode,
-				glm::value_ptr(modelMatrix));
-
-			if (ImGuizmo::IsUsing()) {
-				if (LE::Input::IsKeyPressed(SDL_SCANCODE_LALT) && !m_AltDuplicated) {
-					m_AltDuplicated = true;
-					m_SelectedEntity = m_ActiveScene->CloneEntity({m_SelectedEntity, m_ActiveScene.get()});
-
-					transComp = m_SelectedEntity.GetComponent<LE::TransformComponent>();
-					ImGuizmo::RecomposeMatrixFromComponents(
-						glm::value_ptr(transComp.Position),
-						glm::value_ptr(transComp.Rotation),
-						glm::value_ptr(transComp.Scale),
-						glm::value_ptr(modelMatrix));
-
-					ImGuizmo::Manipulate(
-						glm::value_ptr(viewMatrix),
-						glm::value_ptr(projMatrix),
-						m_GuizmoOperation,
-						m_GuizmoMode,
-						glm::value_ptr(modelMatrix));
-				}
-				ImGuizmo::DecomposeMatrixToComponents(
-					glm::value_ptr(modelMatrix),
-					glm::value_ptr(transComp.Position),
-					glm::value_ptr(transComp.Rotation),
-					glm::value_ptr(transComp.Scale));
-			}else {
-				m_AltDuplicated = false;
-			}
+			m_ControlPanel.OnImGuiRenderGuizmo(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode);
 		}
 
 		/// Desenhos in-Game
@@ -193,19 +142,19 @@ public:
 				break;
 			case SDLK_Q:
 				if (m_RMBPressed) break;
-				m_GuizmoOperation = ImGuizmo::UNIVERSAL;
+				m_GuizmoOperation = GuizmoOperation::None;
 				break;
 			case SDLK_W:
 				if (m_RMBPressed) break;
-				m_GuizmoOperation = ImGuizmo::TRANSLATE;
+				m_GuizmoOperation = GuizmoOperation::Translate;
 				break;
 			case SDLK_E:
 				if (m_RMBPressed) break;
-				m_GuizmoOperation = ImGuizmo::ROTATE;
+				m_GuizmoOperation = GuizmoOperation::Rotate;
 				break;
 			case SDLK_R:
 				if (m_RMBPressed) break;
-				m_GuizmoOperation = ImGuizmo::SCALE;
+				m_GuizmoOperation = GuizmoOperation::Scale;
 				break;
 			default:
 				break;
@@ -251,6 +200,10 @@ public:
 				m_Camera->SetRot(newRotation);
 			}
 		}
+	}
+
+	void OnGameRestart() {
+		// aqui o jogo reiniciaria
 	}
 
 private:
@@ -304,9 +257,6 @@ private:
 			LE::ScriptEngine::SetActiveScene(m_ActiveScene.get());
 		}
 	}
-	void OnGameRestart() {
-		// aqui o jogo reiniciaria
-	}
 
 	void OnDeleteSelectedEntt() {
 		if (m_SelectedEntity) {
@@ -334,8 +284,8 @@ private:
 	// imgui panels
 	ControlPanel m_ControlPanel;
 	InspectorPanel m_InspectorPanel;
-	ImGuizmo::OPERATION m_GuizmoOperation = ImGuizmo::TRANSLATE;
-	ImGuizmo::MODE m_GuizmoMode = ImGuizmo::LOCAL;
+	GuizmoOperation m_GuizmoOperation = GuizmoOperation::None;
+	GuizmoMode m_GuizmoMode = GuizmoMode::Global;
 	bool m_AltDuplicated = false;
 
 	// Controls

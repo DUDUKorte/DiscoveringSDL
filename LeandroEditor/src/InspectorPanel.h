@@ -159,9 +159,9 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 void InspectorPanel::OnImGuiRenderTranformComponent(LE::Entity& selectedEntity)
 {
 	LE::TransformComponent& transComp = selectedEntity.GetComponent<LE::TransformComponent>();
-	ImGui::DragFloat3("Position", glm::value_ptr(transComp.Position), 1.0f);
-	ImGui::DragFloat3("Rotation", glm::value_ptr(transComp.Rotation), 1.0f);
-	ImGui::DragFloat3("Scale", glm::value_ptr(transComp.Scale), 1.0f);
+	ImGui::DragFloat3("Position", glm::value_ptr(transComp.Position), 0.01f);
+	ImGui::DragFloat3("Rotation", glm::value_ptr(transComp.Rotation), 0.01f);
+	ImGui::DragFloat3("Scale", glm::value_ptr(transComp.Scale), 0.01f);
 
 }
 
