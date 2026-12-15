@@ -589,7 +589,7 @@ void LE::ScriptEngine::InitLuaBindings()
 		}
 	));
 
-	// camera, pos, rot e vetores de direção // TODO >> MODIFICAR ISSO QUANDO TERMINAR DE FAZER A CÂMERA
+	// camera, pos, rot e vetores de direção
 	sol::table camera = m_Lua.create_named_table("Camera");
 	camera.set_function("GetPos", []() { return s_ActiveCamera ? s_ActiveCamera->GetPos() : glm::vec3(0.0f); });
 	camera.set_function("SetPos", [](const glm::vec3& pos) { if (s_ActiveCamera) s_ActiveCamera->SetPos(pos); });

@@ -80,6 +80,13 @@ namespace LE {
 
 	void LeandroApplication::OnEvent(SDL_Event* event)
 	{
+		// RESIZE DA JANELA
+		if (event->type == SDL_EVENT_WINDOW_RESIZED) {
+			LE::LeandroApplication::Get().GetWindow().UpdateSize();
+			LE::Renderer3D::UpdateResize();
+			return;
+		}
+
 		for (auto it = m_LayerStack.end(); it != m_LayerStack.begin();) {
 			(*--it)->OnEvent(event);
 			// TODO arrumar esse handled no futuro

@@ -17,6 +17,10 @@ namespace LE {
 
 		Entity CreateEntity(const std::string& name = "Entity");
 		void DestroyEntity(Entity entity);
+		Entity CloneEntity(Entity entity);
+		
+		template <typename Component>
+		void CopyEnttComponent(Entity srcEntity, Entity& dstEntity);
 
 		void OnUpdateEditor(float ts, Camera* editorCamera);
 		void OnUpdateRuntime(float ts);
@@ -30,5 +34,4 @@ namespace LE {
 		friend class Entity;
 		friend class SceneSerializer;
 	};
-
 }

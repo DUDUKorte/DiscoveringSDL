@@ -1,6 +1,7 @@
 #include <LeandroEditor.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui.h>
+#include <ImGuizmo.h>
 
 #include "ControlPanel.h"
 #include "InspectorPanel.h"
@@ -93,7 +94,63 @@ public:
 
 		// Draw debug boxes do physics engine
 		LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
+		
+		/// DRAW GIZMO
+		if (m_Camera && !m_GameStarted && m_SelectedEntity && !m_RMBPressed) {
+			ImGuizmo::SetOrthographic(!LE::Renderer3D::UsePerspective);
 
+			ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
+
+			ImGuiViewport* mainViewport = ImGui::GetMainViewport();
+			ImGuizmo::SetRect(mainViewport->Pos.x, mainViewport->Pos.y, mainViewport->Size.x, mainViewport->Size.y);
+
+			// DESGAMBIARRADO: aogra pega matrizes do alvy ray em vez de calcular tudo sempre 
+			const glm::mat4& viewMatrix = m_Camera->GetViewMatrix();
+			const glm::mat4& projMatrix = m_Camera->GetProjectionMatrix();
+
+			glm::mat4 modelMatrix;
+			LE::TransformComponent& transComp = m_SelectedEntity.GetComponent<LE::TransformComponent>();
+			ImGuizmo::RecomposeMatrixFromComponents(
+				glm::value_ptr(transComp.Position),
+				glm::value_ptr(transComp.Rotation),
+				glm::value_ptr(transComp.Scale),
+				glm::value_ptr(modelMatrix));
+
+			ImGuizmo::Manipulate(
+				glm::value_ptr(viewMatrix),
+				glm::value_ptr(projMatrix),
+				m_GuizmoOperation,
+				m_GuizmoMode,
+				glm::value_ptr(modelMatrix));
+
+			if (ImGuizmo::IsUsing()) {
+				if (LE::Input::IsKeyPressed(SDL_SCANCODE_LALT) && !m_AltDuplicated) {
+					m_AltDuplicated = true;
+					m_SelectedEntity = m_ActiveScene->CloneEntity({m_SelectedEntity, m_ActiveScene.get()});
+
+					transComp = m_SelectedEntity.GetComponent<LE::TransformComponent>();
+					ImGuizmo::RecomposeMatrixFromComponents(
+						glm::value_ptr(transComp.Position),
+						glm::value_ptr(transComp.Rotation),
+						glm::value_ptr(transComp.Scale),
+						glm::value_ptr(modelMatrix));
+
+					ImGuizmo::Manipulate(
+						glm::value_ptr(viewMatrix),
+						glm::value_ptr(projMatrix),
+						m_GuizmoOperation,
+						m_GuizmoMode,
+						glm::value_ptr(modelMatrix));
+				}
+				ImGuizmo::DecomposeMatrixToComponents(
+					glm::value_ptr(modelMatrix),
+					glm::value_ptr(transComp.Position),
+					glm::value_ptr(transComp.Rotation),
+					glm::value_ptr(transComp.Scale));
+			}else {
+				m_AltDuplicated = false;
+			}
+		}
 
 		/// Desenhos in-Game
 		if (m_GameStarted) {
@@ -114,7 +171,7 @@ public:
 
 		// INPUT DO JOGO, TUDO ABAIXO É IGNORADO
 		if (m_GameStarted) {
-			if (event->key.key == SDLK_ESCAPE) {
+			if (event->type == SDL_EVENT_KEY_DOWN && event->key.key == SDLK_ESCAPE) {
 				OnEndPlay();
 			}
 
@@ -128,11 +185,27 @@ public:
 		/// TECLAS
 		if (event->type == SDL_EVENT_KEY_DOWN) {
 			switch (event->key.key) {
-			case SDLK_ESCAPE:
+			case SDLK_BACKSPACE:
 				OnDeleteSelectedEntt();
 				break;
 			case SDLK_DELETE:
 				OnDeleteSelectedEntt();
+				break;
+			case SDLK_Q:
+				if (m_RMBPressed) break;
+				m_GuizmoOperation = ImGuizmo::UNIVERSAL;
+				break;
+			case SDLK_W:
+				if (m_RMBPressed) break;
+				m_GuizmoOperation = ImGuizmo::TRANSLATE;
+				break;
+			case SDLK_E:
+				if (m_RMBPressed) break;
+				m_GuizmoOperation = ImGuizmo::ROTATE;
+				break;
+			case SDLK_R:
+				if (m_RMBPressed) break;
+				m_GuizmoOperation = ImGuizmo::SCALE;
 				break;
 			default:
 				break;
@@ -143,15 +216,31 @@ public:
 		// esse é obrigatório antes de todos os eventos de mouse
 		if (ImGui::GetIO().WantCaptureMouse) { return; }
 		if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { // BUTTON DOWN
-			if (event->button.button == 3) { // RMB
+			if (event->button.button == SDL_BUTTON_RIGHT) { // RMB
 				OnRightMouseButtonPressed();
-			}else if (event->button.button == 1) { // LMB
+			}else if (event->button.button == SDL_BUTTON_LEFT) { // LMB
+				SDL_MouseButtonEvent e = event->button;
+				glm::vec3 rayOrigin(0.0f);
+				glm::vec3 rayDirection(0.0f, 0.0f, 1.0f);
+
+				if (m_Camera) {
+					m_Camera->SRT_SRU(static_cast<float>(e.x), static_cast<float>(e.y), rayOrigin, rayDirection);
+				}
+
+				LE::RaycastHit hit = LE::PhysicsEngine::Raycast(m_ActiveScene.get(), rayOrigin, rayDirection, 100000.0f, entt::null, false, true);
+
+				// Seleciona a mesh
+				if (hit.outHit) {
+					m_SelectedEntity = LE::Entity(hit.other, m_ActiveScene.get());
+				}
+
+
 				OnLeftMouseButtonPressed();
 			}
 		}else if (event->type == SDL_EVENT_MOUSE_BUTTON_UP) { // BUTTON UP
-			if (event->button.button == 3) { // RMB
+			if (event->button.button == SDL_BUTTON_RIGHT) { // RMB
 				OnRightMouseButtonReleased();
-			}else if (event->button.button == 1) { // LMB
+			}else if (event->button.button == SDL_BUTTON_LEFT) { // LMB
 				OnLeftMouseButtonReleased();
 			}
 		}
@@ -245,6 +334,9 @@ private:
 	// imgui panels
 	ControlPanel m_ControlPanel;
 	InspectorPanel m_InspectorPanel;
+	ImGuizmo::OPERATION m_GuizmoOperation = ImGuizmo::TRANSLATE;
+	ImGuizmo::MODE m_GuizmoMode = ImGuizmo::LOCAL;
+	bool m_AltDuplicated = false;
 
 	// Controls
 	bool m_RMBPressed = false;

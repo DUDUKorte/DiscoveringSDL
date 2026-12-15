@@ -20,12 +20,37 @@ namespace LE {
 		// Toda entidade nasce garantidamente com nome e Transform
 		entity.AddComponent<NameComponent>(name.empty() ? "Entity" : name);
 		entity.AddComponent<TransformComponent>();
+		entity.AddComponent<PhysicsComponent>().CollisionEnabled = false;
+		entity.GetComponent<PhysicsComponent>().SimulatePhysics = false;
 		return entity;
 	}
 
 	void Scene::DestroyEntity(Entity entity)
 	{
 		m_Registry.destroy(entity);
+	}
+
+	Entity Scene::CloneEntity(Entity entity)
+	{
+		Entity newEntity = Entity( m_Registry.create(), this );
+		CopyEnttComponent<TransformComponent>(entity, newEntity);
+		CopyEnttComponent<MaterialComponent>(entity, newEntity);
+		CopyEnttComponent<MeshComponent>(entity, newEntity);
+		CopyEnttComponent<LightComponent>(entity, newEntity);
+		CopyEnttComponent<ScriptComponent>(entity, newEntity);
+		CopyEnttComponent<PhysicsComponent>(entity, newEntity);
+		return newEntity;
+	}
+
+	template <typename Component>
+	void LE::Scene::CopyEnttComponent(Entity srcEntity, Entity& dstEntity)
+	{
+		if (srcEntity.HasComponent<Component>()) {
+			if (!dstEntity.HasComponent<Component>()) {
+				dstEntity.AddComponent<Component>();
+				dstEntity.GetComponent<Component>() = srcEntity.GetComponent<Component>();
+			}
+		}
 	}
 
 	void Scene::OnUpdateEditor(float ts, Camera* editorCamera)
