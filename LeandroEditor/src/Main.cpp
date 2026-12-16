@@ -18,6 +18,8 @@ public:
 		LE::ScriptEngine::SetActiveCamera(m_Camera);
 		LE::ScriptEngine::SetBGColorPtr(&m_BgColor);
 		LE::ScriptEngine::SetRestartGameCallback([this]() { OnGameRestart(); });
+
+		m_ControlPanel.SetBeginPlayCallback([this]() {OnBeginPlay(); });
 	}
 
 	void OnUpdate(float ts) override {
@@ -46,8 +48,6 @@ public:
 			m_ActiveScene->OnUpdateEditor(ts, m_Camera);
 		}
 
-
-
 		LE::Renderer3D::EndScene();
 	}
 
@@ -58,17 +58,6 @@ public:
 
 		// aqui seria tudo do imgui (o render e tal)
 		ImGui::Begin("Debug");
-
-		// Exemplo rápido de botão pra testar criar novas entidades no Outliner
-		if (ImGui::Button("Create Entity")) {
-			m_SelectedEntity = m_ActiveScene->CreateEntity("New Entity");
-			m_SelectedEntity.GetComponent<LE::TransformComponent>().Scale = { 1.0f, 1.0f, 1.0f };
-			m_SelectedEntity.GetComponent<LE::TransformComponent>().Position = { 0.0f, 0.0f, 10.0f };
-			m_SelectedEntity.AddComponent<LE::MeshComponent>().ObjPath = "./Assets/joel.obj";
-			m_SelectedEntity.AddComponent<LE::MaterialComponent>().BaseColor = { 0.8f, 0.2f, 0.2f };
-			m_SelectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/joel.obj");
-		}
-
 		if (ImGui::DragFloat("OrthoSize", &m_Camera->GetOrthoSize())) {
 			m_Camera->SetOrthoSize(m_Camera->GetOrthoSize());
 		}
@@ -76,20 +65,12 @@ public:
 		if (ImGui::DragFloat3("Camera Position", glm::value_ptr(CamPos), 0.01f)) {
 			m_Camera->SetPos(CamPos);
 		}
-
 		ImGui::End();
 
 		// desenha os paineis
-		//m_ControlPanel.OnImGuiRender(m_ActiveScene, m_SelectedEntity, m_Camera);
-		m_ControlPanel.OnImGuiRenderOutliner(m_ActiveScene.get(), m_SelectedEntity);
-		m_ControlPanel.OnImGuiRenderCreateOpt(m_ActiveScene.get(), m_SelectedEntity);
-		if (m_ControlPanel.OnImGuiRenderGameOpt()) {
-			OnBeginPlay();
-		}
-		m_ControlPanel.OnImGuiRenderEditorModes(m_GuizmoOperation, m_GuizmoMode);
-		m_ControlPanel.OnImGuiRenderRendererOpt(m_Camera);
-		m_ControlPanel.OnImGuiRenderProjectOpt(m_ActiveScene.get());
 
+		// Control panel
+		m_ControlPanel.OnImGuiRender(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode);
 		// Inspector
 		m_InspectorPanel.OnImGuiRender(m_SelectedEntity);
 
@@ -126,13 +107,16 @@ public:
 
 			auto scrpView = m_ActiveScene->Reg().view<LE::ScriptComponent>();
 			for (auto [entityID, scriptComp] : scrpView.each()) {
-				LE::ScriptEngine::OnInput({ entityID, m_ActiveScene.get() }, event);
+				if (scriptComp.InputEnabled) {
+					LE::ScriptEngine::OnInput({ entityID, m_ActiveScene.get() }, event);
+				}
 			}
 			return;
 		}
 
 		/// TECLAS
 		if (event->type == SDL_EVENT_KEY_DOWN) {
+			if (ImGui::GetIO().WantCaptureKeyboard || ImGuizmo::IsUsing()) { return; }
 			switch (event->key.key) {
 			case SDLK_BACKSPACE:
 				OnDeleteSelectedEntt();
@@ -163,7 +147,7 @@ public:
 
 		// MOUSE
 		// esse é obrigatório antes de todos os eventos de mouse
-		if (ImGui::GetIO().WantCaptureMouse) { return; }
+		if (ImGui::GetIO().WantCaptureMouse || ImGuizmo::IsOver() || ImGuizmo::IsUsing()) { return; }
 		if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { // BUTTON DOWN
 			if (event->button.button == SDL_BUTTON_RIGHT) { // RMB
 				OnRightMouseButtonPressed();
@@ -286,7 +270,6 @@ private:
 	InspectorPanel m_InspectorPanel;
 	GuizmoOperation m_GuizmoOperation = GuizmoOperation::None;
 	GuizmoMode m_GuizmoMode = GuizmoMode::Global;
-	bool m_AltDuplicated = false;
 
 	// Controls
 	bool m_RMBPressed = false;

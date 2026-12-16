@@ -3,7 +3,6 @@
 #include <imgui.h>
 #include <ImGuizmo.h>
 #include <filesystem>
-#include "Scene/SceneSerializer.h"
 
 enum class GuizmoOperation { None = 0, Translate, Rotate, Scale };
 enum class GuizmoMode { Global = 0, Local };
@@ -12,33 +11,38 @@ class ControlPanel {
 public:
 	ControlPanel() {};
 
-	void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera);
-	void OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity);
-	void OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
-	void OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
-	bool OnImGuiRenderGameOpt();
-	void OnImGuiRenderRendererOpt(Camera* camera);
-	void OnImGuiRenderProjectOpt(LE::Scene* activeScene);
+	inline void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
+	inline void OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity);
+	inline void OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
+	inline void OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
+	inline bool OnImGuiRenderGameOpt();
+	inline void OnImGuiRenderRendererOpt(Camera* camera);
+	inline void OnImGuiRenderProjectOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	// aimeudeusquefuncaogigante
-	void OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
+	inline void OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
+
+	inline void SetBeginPlayCallback(std::function<void()> func) { m_BeginPlayCallback = std::move(func); };
+
 private:
 	bool m_AltDuplicated = false;
+	std::function<void()> m_BeginPlayCallback = nullptr;
 };
 
-void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera)
+void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
 {
+	ImGui::Begin("Control Panel");
 	OnImGuiRenderOutliner(activeScene, selectedEntity);
 	OnImGuiRenderCreateOpt(activeScene, selectedEntity);
-	//OnImGuiRenderEditorModes();
+	OnImGuiRenderEditorModes(guizmoOp, guizmoMode);
 	OnImGuiRenderGameOpt();
 	OnImGuiRenderRendererOpt(camera);
-	OnImGuiRenderProjectOpt(activeScene);
+	OnImGuiRenderProjectOpt(activeScene, selectedEntity);
+	ImGui::End();
 }
 
 
 void ControlPanel::OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity)
 {
-	ImGui::Begin("Control Panel");
 	ImGui::SeparatorText("Outliner");
 
 	if (ImGui::BeginChild("Entity Tree", ImVec2(0, 200), true)) {
@@ -73,12 +77,10 @@ void ControlPanel::OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& sel
 
 	}
 	ImGui::EndChild();
-	ImGui::End();
 }
 
 void ControlPanel::OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity)
 {
-	ImGui::Begin("Control Panel");
 	// PARA CRIAR NOVSA MESGHES E SUB MESHES
 	ImGui::Separator();
 	if (ImGui::Button("Create Entity")) {
@@ -117,12 +119,10 @@ void ControlPanel::OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& se
 		selectedEntity.GetComponent<LE::NameComponent>().Name = "Light_" + std::to_string(uint32_t(selectedEntity));
 		selectedEntity.AddComponent<LE::LightComponent>().Type = LE::LightType::Point; // cria point light por padrão
 	}
-	ImGui::End();
 }
 
 void ControlPanel::OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
 {
-	ImGui::Begin("Control Panel");
 	ImGui::SeparatorText("Editor Modes"); // TODO
 
 	const char* operations[] = { "None", "Translate", "Rotate", "Scale" };
@@ -137,34 +137,31 @@ void ControlPanel::OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMod
 		guizmoMode = static_cast<GuizmoMode>(currentMode);
 	}
 
-	ImGui::End();
 }
 
 bool ControlPanel::OnImGuiRenderGameOpt()
 {
 	bool bReturning = false;
 	ImGuiIO& io = ImGui::GetIO(); (void)io;
-	ImGui::Begin("Control Panel");
+
 	ImGui::SeparatorText("Game Options");
-	if (ImGui::Button("PLAY!")) { //TODO GameStarted variable!!!!
-		LE_TRACE("Thank you for playing!");
-		//EventBeginPlay(true); // TODO
+	if (ImGui::Button("PLAY!")) {
+		if (m_BeginPlayCallback) {
+			m_BeginPlayCallback();
+		}
 		bReturning = true;
 	}
-	bool m_GameSimulate = false;
-	ImGui::Checkbox("Simulate", &m_GameSimulate); // TODO
+	// bool m_GameSimulate = false;
+	// ImGui::Checkbox("Simulate", &m_GameSimulate); // TODO
 
 	// contador de fps
 	ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);
-	ImGui::End();
 
 	return bReturning;
 }
 
 void ControlPanel::OnImGuiRenderRendererOpt(Camera* camera)
 {
-	ImGui::Begin("Control Panel");
-
 	ImGui::SeparatorText("Renderer Options");
 	const char* algorithms[] = { "Constant", "Gouraud", "Phong", "FastPhong" };
 	int currentAlgo = static_cast<int>(LE::Renderer3D::LightAlgorithm);
@@ -181,12 +178,10 @@ void ControlPanel::OnImGuiRenderRendererOpt(Camera* camera)
  		}
 	}
 
-	ImGui::End();
 }
 
-void ControlPanel::OnImGuiRenderProjectOpt(LE::Scene* activeScene)
+void ControlPanel::OnImGuiRenderProjectOpt(LE::Scene* activeScene, LE::Entity& selectedEntity)
 {
-	ImGui::Begin("Control Panel");
 	ImGui::SeparatorText("Project Options");
 
 	if (ImGui::Button("Save Project")) {
@@ -202,12 +197,12 @@ void ControlPanel::OnImGuiRenderProjectOpt(LE::Scene* activeScene)
 		//LoadProject(); // TODO
 		std::string path = LE::AssetManager::OpenLoadProjectDialog();
 		if (!path.empty()) {
+			selectedEntity = LE::Entity();
 			activeScene->Clear();
 			LE::SceneSerializer::Deserialize(activeScene, path);
 		}
 
 	}
-	ImGui::End();
 }
 
 void ControlPanel::OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)

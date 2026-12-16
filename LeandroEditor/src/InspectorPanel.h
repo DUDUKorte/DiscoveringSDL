@@ -5,19 +5,21 @@
 class InspectorPanel {
 public:
 	InspectorPanel() {};
-	void OnImGuiRender(LE::Entity& selectedEntity);
+	inline void OnImGuiRender(LE::Entity& selectedEntity);
 
 private:
-	void OnImGuiRenderName(LE::Entity& selectedEntity);
-	void OnImGuiRenderComponents(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderName(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderComponents(LE::Entity& selectedEntity);
 	// Desenhar todos os components da entity
-	void OnImGuiRenderTranformComponent(LE::Entity& selectedEntity);
-	void OnImGuiRenderMaterialComponent(LE::Entity& selectedEntity);
-	void OnImGuiRenderMeshComponent(LE::Entity& selectedEntity);
-	void OnImGuiRenderLightComponent(LE::Entity& selectedEntity);
-	void OnImGuiRenderScriptComponent(LE::Entity& selectedEntity);
-	void OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderTranformComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderMaterialComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderMeshComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderLightComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderScriptComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity);
 
+private:
+	LE::Entity m_LastRenamedEntt = LE::Entity();
 };
 
 void InspectorPanel::OnImGuiRender(LE::Entity& selectedEntity)
@@ -42,7 +44,12 @@ void InspectorPanel::OnImGuiRenderName(LE::Entity& selectedEntity)
 	ImGui::Text("Editing: %s", nameBuffer);
 
 	if (ImGui::InputText("Name", nameBuffer, sizeof(nameBuffer))) {
-		selectedEntity.GetComponent<LE::NameComponent>().Name = std::string(nameBuffer);
+		if (!m_LastRenamedEntt) { // isso aqui é só p setar na primeira vez
+			m_LastRenamedEntt = selectedEntity;
+		}
+		if (m_LastRenamedEntt == selectedEntity) { // evita problema de renomear um objeto recém selecionado pro nome do objeto anteriormente selecionado
+			selectedEntity.GetComponent<LE::NameComponent>().Name = std::string(nameBuffer);
+		} else { m_LastRenamedEntt = selectedEntity; } // atualiza o objeto selecionado pra começar a renomear só o novo objeto a partir do nome original dele
 	}
 }
 
@@ -54,13 +61,7 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 	if (selectedEntity.HasComponent<LE::TransformComponent>()) {
 		if(ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
 			OnImGuiRenderTranformComponent(selectedEntity);
-			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.65f, 0.18f, 0.18f, 1.0f));
-			if (ImGui::Button("Remove Transform Component")) { selectedEntity.RemoveComponent<LE::TransformComponent>(); }
-			ImGui::PopStyleColor(1);
 		}
-	}else {
-		ImGui::Separator();
-		if (ImGui::Button("Add Transform")) { selectedEntity.AddComponent<LE::TransformComponent>(); }
 	}
 
 	// MATERIAL COMPONENT
@@ -91,7 +92,7 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 			selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/cubo.obj";
 			selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/cubo.obj");
 
-			if (selectedEntity.HasComponent<LE::PhysicsComponent>()) {
+			if (selectedEntity.HasComponent<LE::PhysicsComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
 				LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
 				LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
 				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
@@ -147,9 +148,11 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 			selectedEntity.AddComponent<LE::PhysicsComponent>();
 			LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
 			if (selectedEntity.HasComponent<LE::MeshComponent>()) {
-				LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
-				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
-				physComp.BB.localMax = meshComp.RawMesh->LocalMax;
+				if (selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+					LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
+					physComp.BB.localMin = meshComp.RawMesh->LocalMin;
+					physComp.BB.localMax = meshComp.RawMesh->LocalMax;
+				}
 			}
 		}
 	}
@@ -190,7 +193,7 @@ void InspectorPanel::OnImGuiRenderMeshComponent(LE::Entity& selectedEntity)
 			meshComp.ObjPath = path;
 
 			// Atualiza a bounding box da mesh
-			if (selectedEntity.HasComponent<LE::PhysicsComponent>()) {
+			if (selectedEntity.HasComponent<LE::PhysicsComponent>() && meshComp.RawMesh) {
 				LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
 				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
 				physComp.BB.localMax = meshComp.RawMesh->LocalMax;
