@@ -23,14 +23,18 @@ public:
 
 	inline void SetBeginPlayCallback(std::function<void()> func) { m_BeginPlayCallback = std::move(func); };
 
+	inline bool& GetIsFocused() { return m_Focused; }
+
 private:
 	bool m_AltDuplicated = false;
+	bool m_Focused = false;
 	std::function<void()> m_BeginPlayCallback = nullptr;
 };
 
 void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
 {
 	ImGui::Begin("Control Panel");
+	m_Focused = ImGui::IsWindowFocused();
 	OnImGuiRenderOutliner(activeScene, selectedEntity);
 	OnImGuiRenderCreateOpt(activeScene, selectedEntity);
 	OnImGuiRenderEditorModes(guizmoOp, guizmoMode);
@@ -46,6 +50,7 @@ void ControlPanel::OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& sel
 	ImGui::SeparatorText("Outliner");
 
 	if (ImGui::BeginChild("Entity Tree", ImVec2(0, 200), true)) {
+		m_Focused = m_Focused || ImGui::IsWindowFocused();
 
 		// Percorre todas as entidades da cena pegando o ID e o nome de cada uma
 		auto view = activeScene->Reg().view<LE::NameComponent>();

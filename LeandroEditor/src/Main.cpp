@@ -114,9 +114,10 @@ public:
 			return;
 		}
 
+		// TODO: STATE MACHINE PRA DIFERENTES ESQUEMAS DE COMANDOS NO EDITOR
 		/// TECLAS
 		if (event->type == SDL_EVENT_KEY_DOWN) {
-			if (ImGui::GetIO().WantCaptureKeyboard || ImGuizmo::IsUsing()) { return; }
+			if (ImGuizmo::IsUsing() || m_InspectorPanel.GetIsFocused()) { return; }
 			switch (event->key.key) {
 			case SDLK_BACKSPACE:
 				OnDeleteSelectedEntt();
@@ -147,7 +148,7 @@ public:
 
 		// MOUSE
 		// esse é obrigatório antes de todos os eventos de mouse
-		if (ImGui::GetIO().WantCaptureMouse || ImGuizmo::IsOver() || ImGuizmo::IsUsing()) { return; }
+		if (ImGui::GetIO().WantCaptureMouse /*|| ImGuizmo::IsOver() || ImGuizmo::IsUsing()*/) { return; }
 		if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { // BUTTON DOWN
 			if (event->button.button == SDL_BUTTON_RIGHT) { // RMB
 				OnRightMouseButtonPressed();

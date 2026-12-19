@@ -6,6 +6,7 @@ class InspectorPanel {
 public:
 	InspectorPanel() {};
 	inline void OnImGuiRender(LE::Entity& selectedEntity);
+	inline bool& GetIsFocused() { return m_Focused; }
 
 private:
 	inline void OnImGuiRenderName(LE::Entity& selectedEntity);
@@ -20,11 +21,13 @@ private:
 
 private:
 	LE::Entity m_LastRenamedEntt = LE::Entity();
+	bool m_Focused = false;
 };
 
 void InspectorPanel::OnImGuiRender(LE::Entity& selectedEntity)
 {
 	ImGui::Begin("Inspector");
+	m_Focused = ImGui::IsWindowFocused();
 	if (selectedEntity) {
 		OnImGuiRenderName(selectedEntity);
 		OnImGuiRenderComponents(selectedEntity);
@@ -32,7 +35,6 @@ void InspectorPanel::OnImGuiRender(LE::Entity& selectedEntity)
 	else {
 		ImGui::TextDisabled("Select an Entity in the Outliner.");
 	}
-
 	ImGui::End();
 }
 
