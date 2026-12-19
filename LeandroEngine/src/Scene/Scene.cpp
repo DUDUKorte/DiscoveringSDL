@@ -32,7 +32,7 @@ namespace LE {
 
 	Entity Scene::CloneEntity(Entity entity)
 	{
-		Entity newEntity = Entity( m_Registry.create(), this );
+		Entity newEntity = CreateEntity(entity.GetName() + "_copy");
 		CopyEnttComponent<TransformComponent>(entity, newEntity);
 		CopyEnttComponent<MaterialComponent>(entity, newEntity);
 		CopyEnttComponent<MeshComponent>(entity, newEntity);

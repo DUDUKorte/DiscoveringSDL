@@ -215,7 +215,7 @@ namespace LE {
 			// Physics
 			if (entityJson.contains("PhysicsComponent")) {
 				const auto& j = entityJson["PhysicsComponent"];
-				auto& pc = entity.AddComponent<PhysicsComponent>();
+				auto& pc = entity.HasComponent<PhysicsComponent>() ? entity.GetComponent<PhysicsComponent>() : entity.AddComponent<PhysicsComponent>();
 				pc.SimulatePhysics = j.value("SimulatePhysics", false);
 				pc.CollisionEnabled = j.value("CollisionEnabled", true);
 				pc.Channel = static_cast<CollisionChannel>(j.value("Channel", 0));

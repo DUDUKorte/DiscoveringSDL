@@ -393,8 +393,15 @@ namespace LE {
 
 		// dados de material
 		FragmentUniformData fragUbo = {};
-		fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
-		fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
+		if (mat.AffectedByLights) {
+			fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
+			fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
+		}
+		else {
+			fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
+			// TODO: Arrumar essa gambiarra   | de multiplicar por 5 a cor pra ficar "sem luz" kkkkk
+			fragUbo.materialProps = glm::vec4(5.0f, 0.0f, 0.0f, 1.0f);
+		}
 		//fragUbo.ambientLight = glm::vec4(AmbientLight, 1.0f);
 		//fragUbo.lightAlgorithm = static_cast<int>(Renderer3D::LightAlgorithm);
 
