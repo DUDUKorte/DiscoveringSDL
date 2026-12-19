@@ -184,6 +184,19 @@ public:
 				m_Camera->SetRot(newRotation);
 			}
 		}
+
+		else if (event->type == SDL_EVENT_MOUSE_WHEEL) { // MOUSE WHEEL
+			SDL_MouseWheelEvent e = event->wheel;
+			if (m_RMBPressed) {
+				if (m_Camera->IsPerspective()) {
+					m_CameraSpeed += 0.1f * e.y;
+					m_CameraSpeed = glm::clamp(m_CameraSpeed, 0.1f, 50.0f);
+				}
+				else {
+					m_Camera->SetOrthoSize(m_Camera->GetOrthoSize() - (0.1f * e.y));
+				}
+			}
+		}
 	}
 
 	void OnGameRestart() {
