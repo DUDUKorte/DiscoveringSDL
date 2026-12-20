@@ -224,17 +224,13 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 	size_t estimatedVerts = static_cast<size_t>(fileSize) / 100 + 16;
 
 	std::vector<glm::vec3> localVertex;
-	std::vector<glm::vec3> normalsVertex;
-	std::vector<GPUVertex> gpuVertices;
+	std::vector<glm::ivec3> triangles;
 	localVertex.reserve(estimatedVerts);
-	normalsVertex.reserve(estimatedVerts);
-	gpuVertices.reserve(estimatedVerts * 3);
+	triangles.reserve(estimatedVerts * 2);
 
-	// Reutilizados a cada face para evitar alocações na heap dentro do loop
+	// Reutilizado a cada face para evitar alocações na heap dentro do loop
 	std::vector<int> facesVertexIndices;
-	std::vector<int> normalIndices;
 	facesVertexIndices.reserve(8);
-	normalIndices.reserve(8);
 
 	// Calcular o minmax da BoundingBox dessa mesh durante a própria leitura
 	glm::vec3 minV(FLT_MAX);
@@ -258,25 +254,18 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 		return true;
 		};
 
-	auto emitTriangle = [&](int i0, int i1, int i2) {
-		int vIndices[3] = { facesVertexIndices[i0], facesVertexIndices[i1], facesVertexIndices[i2] };
-		int nIndices[3] = { normalIndices[i0], normalIndices[i1], normalIndices[i2] };
+	auto pushTriangle = [&](int i0, int i1, int i2) {
+		int v0 = facesVertexIndices[i0];
+		int v1 = facesVertexIndices[i1];
+		int v2 = facesVertexIndices[i2];
 		int vertCount = static_cast<int>(localVertex.size());
-		int normCount = static_cast<int>(normalsVertex.size());
 
-		if (vIndices[0] < 0 || vIndices[0] >= vertCount ||
-			vIndices[1] < 0 || vIndices[1] >= vertCount ||
-			vIndices[2] < 0 || vIndices[2] >= vertCount) {
+		if (v0 < 0 || v0 >= vertCount ||
+			v1 < 0 || v1 >= vertCount ||
+			v2 < 0 || v2 >= vertCount) {
 			return;
 		}
-
-		for (int k = 0; k < 3; ++k) {
-			glm::vec3 pos = localVertex[vIndices[k]];
-			glm::vec3 norm = (nIndices[k] >= 0 && nIndices[k] < normCount)
-				? normalsVertex[nIndices[k]]
-				: glm::vec3(0.0f, 1.0f, 0.0f);
-			gpuVertices.push_back({ pos, norm });
-		}
+		triangles.emplace_back(v0, v1, v2);
 		};
 
 	LE_CORE_INFO("Loading obj...");
@@ -300,49 +289,22 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 		if (len >= 2 && p[0] == 'v' && (p[1] == ' ' || p[1] == '\t'))
 		{
 			// vértices
-			//LE_CORE_TRACE("LOAD VERTICES");
-			// pegar os vértices
 			p += 2;
 			glm::vec3 loadedVertex(0.0f);
 			if (parseFloat(p, lineEnd, loadedVertex.x) &&
 				parseFloat(p, lineEnd, loadedVertex.y) &&
 				parseFloat(p, lineEnd, loadedVertex.z))
 			{
-				//mesh->addVertex(loadedVertex);
 				localVertex.emplace_back(loadedVertex);
 				minV = glm::min(minV, loadedVertex);
 				maxV = glm::max(maxV, loadedVertex);
 			}
 		}
-		else if (len >= 3 && p[0] == 'v' && p[1] == 'n' && (p[2] == ' ' || p[2] == '\t'))
-		{
-			// OS VN (VERTEX NORMAL) SÃO AS NORMAIS DOS VÉRTICES, NÃO DAS FACES!!
-			// normals
-			//LE_CORE_TRACE("LOAD NORMALS");
-			p += 3;
-			glm::vec3 loadedNormal(0.0f);
-			if (parseFloat(p, lineEnd, loadedNormal.x) &&
-				parseFloat(p, lineEnd, loadedNormal.y) &&
-				parseFloat(p, lineEnd, loadedNormal.z))
-			{
-				//mesh->addNormal(loadedNormal);
-				normalsVertex.emplace_back(loadedNormal);
-			}
-		}
-		else if (len >= 3 && p[0] == 'v' && p[1] == 't' && (p[2] == ' ' || p[2] == '\t'))
-		{
-			// texture coordenadas
-			//LE_CORE_TRACE("LOAD TEXTURE COORDS");
-		}
 		else if (len >= 2 && p[0] == 'f' && (p[1] == ' ' || p[1] == '\t'))
 		{
-			// @Mattsu TODO: Verificar aqui se a face f tem 3 vértices ou mais, se tiver 3, ok
-			// se tiver 4 ou mais, aí marca sla um booleano ou algo assim pra fazer a triangulação da mesh aqui
-			// assim que terminar o while, o problema é q provavelmente vai ter q descartar todo o vetor
-			// de faces que foi salvo, os normais e etc... mas acontce nas melhores famílias né
+			// Lê todos os vértices da face e garante a triangulação
 			p += 2;
 			facesVertexIndices.clear();
-			normalIndices.clear();
 
 			while (p < lineEnd)
 			{
@@ -357,81 +319,54 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 				if (parseInt(tp, tokEnd, rawV))
 				{
 					int vIdx = (rawV < 0) ? (static_cast<int>(localVertex.size()) + rawV) : (rawV - 1);
-					int nIdx = -1;
-
-					if (tp < tokEnd && *tp == '/')
-					{
-						++tp; // pula primeira '/'
-						if (tp < tokEnd && *tp != '/')
-						{
-							int vtDummy = 0;
-							parseInt(tp, tokEnd, vtDummy);
-						}
-						if (tp < tokEnd && *tp == '/')
-						{
-							++tp; // pula segunda '/'
-							int rawN = 0;
-							if (tp < tokEnd && parseInt(tp, tokEnd, rawN))
-							{
-								nIdx = (rawN < 0) ? (static_cast<int>(normalsVertex.size()) + rawN) : (rawN - 1);
-							}
-						}
-					}
-
 					facesVertexIndices.push_back(vIdx);
-					normalIndices.push_back(nIdx);
 				}
 
 				p = tokEnd;
 			}
 
-			// se tiver mais de 3 vértices
+			// se tiver mais de 3 vértices, triangula a face em várias faces de 3 vértices
 			if (facesVertexIndices.size() > 3)
 			{
-				// triangula a face em várias faces de 3 vértices
 				for (size_t i = 1; i + 1 < facesVertexIndices.size(); ++i)
 				{
-					emitTriangle(0, static_cast<int>(i), static_cast<int>(i + 1));
+					pushTriangle(0, static_cast<int>(i), static_cast<int>(i + 1));
 				}
 			}
 			else if (facesVertexIndices.size() == 3)
 			{
-				emitTriangle(0, 1, 2);
+				pushTriangle(0, 1, 2);
 			}
-		}
-		else if (len >= 6 && std::strncmp(p, "mtllib", 6) == 0)
-		{
-			// Carregar mtlib
-			//LE_CORE_TRACE("LOAD MTLIB");
-		}
-		else if (len >= 6 && std::strncmp(p, "usemtl", 6) == 0)
-		{
-			//LE_CORE_TRACE("USE MTL");
-			// mtl pelo jeito é tipo uma textura, vai indicar o nome do arquivo mtl na mesma pasta (ou o caminho)
-			// aí lá no mtl vai ter o endereço/caminho/nome das texturas pra carregar
 		}
 	}
 
 	mesh->FilePath = path;
 
-	// calcular os vertexNormals
-	//mesh->GetVertexNormals() = std::vector<glm::vec3>(mesh->GetLocalVertices().size());
-	//for (face& f : mesh->GetFaces()) {
-	//	glm::vec3 vertexA = mesh->GetLocalVertices()[f.vertices[0]];
-	//	glm::vec3 vertexB = mesh->GetLocalVertices()[f.vertices[1]];
-	//	glm::vec3 vertexC = mesh->GetLocalVertices()[f.vertices[2]];
+	// Recalcular todas as vertex normals a partir das faces trianguladas
+	std::vector<glm::vec3> vertexNormals(localVertex.size(), glm::vec3(0.0f));
+	for (const glm::ivec3& tri : triangles)
+	{
+		const glm::vec3& vertexA = localVertex[tri.x];
+		const glm::vec3& vertexB = localVertex[tri.y];
+		const glm::vec3& vertexC = localVertex[tri.z];
 
-	//	glm::vec3 faceNormal = glm::normalize(glm::cross((vertexC - vertexA), (vertexB - vertexA)));
-	//	faceNormal = f.normal;
-	//	for (int i : f.vertices) {
-	//		mesh->GetVertexNormals()[i] += faceNormal;
-	//	}
-	//}
-	//// normalizar os normais das vértices
-	//for (glm::vec3& vn : mesh->GetVertexNormals()) {
-	//	if (glm::length(vn) <= 0) { continue; }
-	//	vn = glm::normalize(vn);
-	//}
+		// Produto vetorial sem normalizar antes da soma pondera pela área do triângulo e evita NaN em faces degeneradas
+		glm::vec3 faceNormal = glm::cross(vertexB - vertexA, vertexC - vertexA);
+		vertexNormals[tri.x] += faceNormal;
+		vertexNormals[tri.y] += faceNormal;
+		vertexNormals[tri.z] += faceNormal;
+	}
+
+	// Normalizar as normais dos vértices
+	for (glm::vec3& vn : vertexNormals)
+	{
+		if (glm::dot(vn, vn) > 1e-12f) {
+			vn = glm::normalize(vn);
+		}
+		else {
+			vn = glm::vec3(0.0f, 1.0f, 0.0f);
+		}
+	}
 
 	if (localVertex.empty()) {
 		minV = glm::vec3(0.0f);
@@ -440,12 +375,21 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 	mesh->LocalMin = minV;
 	mesh->LocalMax = maxV;
 
-	// Para poder utilizar a mesh no renderer de hardware
-	//LE::Renderer3D::UploadMeshToGPU(*mesh);
+	// Montar o buffer final para a GPU usando as normais recalculadas
+	std::vector<GPUVertex> gpuVertices;
+	gpuVertices.reserve(triangles.size() * 3);
+
+	for (const glm::ivec3& tri : triangles)
+	{
+		gpuVertices.push_back({ localVertex[tri.x], vertexNormals[tri.x] });
+		gpuVertices.push_back({ localVertex[tri.y], vertexNormals[tri.y] });
+		gpuVertices.push_back({ localVertex[tri.z], vertexNormals[tri.z] });
+	}
 
 	// aqui daí a mesh sai com o GPUBuffer e o vertex count setados e prontos!
 	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
 }
+
 
 
 std::vector<std::string> LE::AssetManager::split(const std::string& str, char delim)

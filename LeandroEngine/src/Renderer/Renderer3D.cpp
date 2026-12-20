@@ -117,20 +117,7 @@ namespace LE {
 	}
 
 	void main() {
-		if (sceneUbo.lightAlgorithm == 1) {
-			// Gouraud: usa direto a cor interpolada vinda do Vertex Shader
-			outColor = vec4(fragGouraudColor, 1.0);
-		} 
-		else if (sceneUbo.lightAlgorithm == 0) {
-			// Constant: reconstrói a normal chapada da face usando derivadas de tela
-			vec3 flatNormal = normalize(cross(dFdx(fragWorldPos), dFdy(fragWorldPos)));
-			if (dot(flatNormal, fragNormal) < 0.0) flatNormal = -flatNormal;
-			outColor = vec4(EvaluateLighting(flatNormal, fragWorldPos), 1.0);
-		} 
-		else {
-			// Phong (2): usa a normal interpolada por pixel
-			outColor = vec4(EvaluateLighting(fragNormal, fragWorldPos), 1.0);
-		}
+		outColor = vec4(EvaluateLighting(fragNormal, fragWorldPos), 1.0);
 	}
 	)";
 
@@ -332,7 +319,7 @@ namespace LE {
 	void Renderer3D::SubmitLights(const std::vector<GPULight>& lights) {
 		FragmentLightData fragUBO = {};
 		fragUBO.ambientLight = glm::vec4(AmbientLight, 1.0f);
-		fragUBO.lightAlgorithm = LightAlgorithm;
+		fragUBO.lightAlgorithm = LightAlgorithms::Phong;
 
 		int count = std::min(static_cast<int>(lights.size()), MAX_LIGHTS);
 		fragUBO.numLights = count;
