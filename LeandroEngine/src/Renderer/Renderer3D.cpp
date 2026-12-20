@@ -507,14 +507,19 @@ namespace LE {
 		SDL_BindGPUVertexBuffers(s_RenderPass, 0, &binding, 1);
 
 		/// texuraaaaa
-		auto& tex = (mesh->Texture && mesh->Texture->GPUTexture) ? mesh->Texture : s_WhiteTexture;
-		SDL_GPUTextureSamplerBinding texBinding = { tex->GPUTexture, tex->GPUSampler };
-		SDL_BindGPUFragmentSamplers(s_RenderPass, 0, &texBinding, 1);
+		for (const SubMesh& sub : mesh->SubMeshes) {
+			auto& tex = (sub.Texture && sub.Texture->GPUTexture) ? sub.Texture: s_WhiteTexture;
+			SDL_GPUTextureSamplerBinding texBinding = { tex->GPUTexture, tex->GPUSampler };
+			SDL_BindGPUFragmentSamplers(s_RenderPass, 0, &texBinding, 1);
+
+			SDL_DrawGPUPrimitives(s_RenderPass, sub.VertexCount, 1, sub.FirstVertex, 0);
+		}
+
 
 		// aqui manda o comando pra desenhar
 		// tem que informar a quantia de vértices, quantas instâncias desenhar, o primeiro vértice (provavelmente nunca vai ser != 0) e a primeira instância
 		// Talvez se quiser fazer um objeto q é único mas por algm motivo se repete dezenas de vezes? (partículas???)
-		SDL_DrawGPUPrimitives(s_RenderPass, mesh->VertexCount, 1, 0, 0);
+		//SDL_DrawGPUPrimitives(s_RenderPass, mesh->VertexCount, 1, 0, 0);
 		// Desenha cada submesh, porém tem algum problema com a herança do transform nas submeshes
 		// e não faço ideia do porque elas tão com problema... (será q é porque ele atualiza a matriz de transformação, mas )
 		//for (BaseMesh* sm : mesh.GetSubMeshes()) {

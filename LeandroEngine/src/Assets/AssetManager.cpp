@@ -15,7 +15,8 @@
 #include <windows.h>
 #include <commdlg.h>
 #endif
-
+#pragma comment(lib, "Shlwapi.lib")
+#include <shlwapi.h>
 
 
 #define TINYGLTF_IMPLEMENTATION
@@ -399,6 +400,9 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 		gpuVertices.push_back({ localVertex[tri.z], vertexNormals[tri.z], { 0.0f, 0.0f } });
 	}
 
+	mesh->SubMeshes.clear();
+	mesh->SubMeshes.push_back({ 0, (uint32_t)gpuVertices.size(), nullptr });
+
 	// aqui daí a mesh sai com o GPUBuffer e o vertex count setados e prontos!
 	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
 }
@@ -445,10 +449,12 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 	}
 
 	// use mode here
-	LE_INFO("MODEL LOADED SUCCESSFULLY!!!");
 	std::vector<GPUVertex> gpuVertices;
 	glm::vec3 minV(FLT_MAX);
 	glm::vec3 maxV(-FLT_MAX);
+
+	std::vector<std::shared_ptr<TextureAsset>> loadedImages(model.images_count, nullptr);
+	mesh->SubMeshes.clear();
 
 	for (uint32_t i = 0; i < model.meshes_count; i++) {
 		tg3_mesh meshData = model.meshes[i];
@@ -500,6 +506,8 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 				gpuVertices.push_back({ pos, norm, uv });
 			};
 
+			uint32_t firstVertex = static_cast<uint32_t>(gpuVertices.size());
+
 			if (prim.indices >= 0) {
 				accessorData idxAccessor(prim.indices, model);
 				if (!idxAccessor.basePtr) { continue; }
@@ -528,6 +536,52 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 					addVertex(static_cast<uint32_t>(vIdx));
 				}
 			}
+
+			uint32_t vertexCount = static_cast<uint32_t>(gpuVertices.size()) - firstVertex;
+			if (vertexCount == 0) { continue; }
+
+			std::shared_ptr<TextureAsset> primTexture = nullptr;
+			if (prim.material >= 0) {
+				int32_t texIdx = model.materials[prim.material].pbr_metallic_roughness.base_color_texture.index;
+				if (texIdx >= 0) {
+					int32_t imgIdx = model.textures[texIdx].source;
+					if (imgIdx >= 0) {
+						if (!loadedImages[imgIdx]) {
+							tg3_image img = model.images[imgIdx];
+							if (img.buffer_view >= 0) {
+								tg3_buffer_view bufView = model.buffer_views[img.buffer_view];
+								const uint8_t* rawBytes = model.buffers[bufView.buffer].data.data + bufView.byte_offset;
+								int w, h, channels;
+								unsigned char* pixels = stbi_load_from_memory(rawBytes, (int)bufView.byte_length, &w, &h, &channels, 4);
+								if (pixels) {
+									std::shared_ptr<TextureAsset> newTexture = std::make_shared<TextureAsset>();
+									LE::Renderer3D::UploadTextureToGPU(newTexture, pixels, w, h);
+									stbi_image_free(pixels);
+									loadedImages[imgIdx] = newTexture;
+								}
+							}
+							else if (img.uri.len > 0) {
+								std::string uri = std::string(img.uri.data, img.uri.len);
+								UrlUnescapeA(uri.data(), nullptr, nullptr, URL_UNESCAPE_INPLACE | URL_UNESCAPE_AS_UTF8);
+								uri.resize(std::strlen(uri.c_str()));
+								std::filesystem::path imgPath = std::filesystem::path(path).parent_path() / uri;
+								LE_CORE_INFO("LOADDED TEXTURE FROM LOCAL: " + uri);
+								int w, h, channels;
+								unsigned char* pixels = stbi_load(imgPath.string().c_str(), &w, &h, &channels, 4);
+
+								if (pixels) {
+									std::shared_ptr<TextureAsset> newTexture = std::make_shared<TextureAsset>();
+									LE::Renderer3D::UploadTextureToGPU(newTexture, pixels, w, h);
+									stbi_image_free(pixels);
+									loadedImages[imgIdx] = newTexture;
+								}
+							}
+						}
+						primTexture = loadedImages[imgIdx];
+					}
+				}
+			}
+			mesh->SubMeshes.push_back({ firstVertex, vertexCount, primTexture });
 		}
 	}
 
@@ -541,19 +595,19 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 
 	// Cria a Texture Asset
 
-	mesh->Texture = std::make_shared<TextureAsset>();
+	//mesh->Texture = std::make_shared<TextureAsset>();
 
-	if (model.images_count > 0) {
-		tg3_image img = model.images[0];
-		tg3_buffer_view bufView = model.buffer_views[img.buffer_view];
-		const uint8_t* rawBytes = model.buffers[bufView.buffer].data.data + bufView.byte_offset;
-		int w;
-		int h;
-		int channels;
-		unsigned char* pixels = stbi_load_from_memory(rawBytes, (int)bufView.byte_length, &w, &h, &channels, 4);
-		LE::Renderer3D::UploadTextureToGPU(mesh->Texture, pixels, w, h);
-		stbi_image_free(pixels);
-	}
+	//if (model.images_count > 0) {
+	//	tg3_image img = model.images[0];
+	//	tg3_buffer_view bufView = model.buffer_views[img.buffer_view];
+	//	const uint8_t* rawBytes = model.buffers[bufView.buffer].data.data + bufView.byte_offset;
+	//	int w;
+	//	int h;
+	//	int channels;
+	//	unsigned char* pixels = stbi_load_from_memory(rawBytes, (int)bufView.byte_length, &w, &h, &channels, 4);
+	//	LE::Renderer3D::UploadTextureToGPU(mesh->Texture, pixels, w, h);
+	//	stbi_image_free(pixels);
+	//}
 
 	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
 
