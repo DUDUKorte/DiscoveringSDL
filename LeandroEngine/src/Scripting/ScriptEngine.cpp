@@ -20,7 +20,7 @@ std::unordered_map<entt::entity, sol::environment> LE::ScriptEngine::s_EntityEnv
 std::vector<entt::entity> LE::ScriptEngine::s_PendingDestroy;
 
 LE::Scene* LE::ScriptEngine::s_ActiveScene = nullptr;
-Camera* LE::ScriptEngine::s_ActiveCamera = nullptr;
+LE::Camera* LE::ScriptEngine::s_ActiveCamera = nullptr;
 glm::vec3* LE::ScriptEngine::s_BGColor = nullptr;
 std::function<void()> LE::ScriptEngine::s_OnRestartGame = nullptr;
 std::function<void(const std::string&, float)> LE::ScriptEngine::s_OnPlaySound = nullptr;
@@ -39,7 +39,7 @@ void LE::ScriptEngine::Shutdown() {
 }
 
 void LE::ScriptEngine::SetActiveScene(Scene* scene) { s_ActiveScene = scene; }
-void LE::ScriptEngine::SetActiveCamera(Camera* camera) { s_ActiveCamera = camera; }
+void LE::ScriptEngine::SetActiveCamera(LE::Camera* camera) { s_ActiveCamera = camera; }
 void LE::ScriptEngine::SetBGColorPtr(glm::vec3* bgColor) { s_BGColor = bgColor; }
 void LE::ScriptEngine::SetRestartGameCallback(std::function<void()> callback) { s_OnRestartGame = std::move(callback); }
 void LE::ScriptEngine::SetPlaySoundCallback(std::function<void(const std::string&, float)> callback) { s_OnPlaySound = std::move(callback); }
@@ -600,15 +600,15 @@ void LE::ScriptEngine::InitLuaBindings()
 	camera.set_function("SetRot", [](float pitch, float yaw) { if (s_ActiveCamera) s_ActiveCamera->SetRot({ pitch, yaw }); });
 	camera.set_function("GetForward", []() {
 		if (!s_ActiveCamera) return glm::vec3(0.0f, 0.0f, 1.0f);
-		return s_ActiveCamera->Get_N();
+		return s_ActiveCamera->GetForward();
 		});
 	camera.set_function("GetRight", []() {
 		if (!s_ActiveCamera) return glm::vec3(1.0f, 0.0f, 0.0f);
-		return s_ActiveCamera->Get_U();
+		return s_ActiveCamera->GetRight();
 		});
 	camera.set_function("GetForwardFlat", []() {
 		if (!s_ActiveCamera) return glm::vec3(0.0f, 0.0f, 1.0f);
-		glm::vec3 f = s_ActiveCamera->Get_N();
+		glm::vec3 f = s_ActiveCamera->GetForward();
 		f.y = 0.0f;
 		float len = glm::length(f);
 		return len > 0.0001f ? (f / len) : glm::vec3(0.0f, 0.0f, 1.0f);

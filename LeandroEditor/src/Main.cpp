@@ -10,7 +10,7 @@ class EditorLayer : public LE::Layer {
 public:
 	EditorLayer() : Layer("MainLayer") {
 		// O INIT AQUI
-		m_Camera = new Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective);
+		m_Camera = new LE::Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective);
 		m_BgColor = { 0.42f, 1.0f, 0.98f };
 		m_ActiveScene = std::make_unique<LE::Scene>();
 
@@ -32,9 +32,9 @@ public:
 
 			// Movimento da câmera
 			glm::vec3 moveDir(0.0f);
-			moveDir += m_Camera->Get_U() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_D) - LE::Input::IsKeyPressed(SDL_SCANCODE_A));
-			moveDir += m_Camera->Get_N() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_W) - LE::Input::IsKeyPressed(SDL_SCANCODE_S));
-			moveDir.y += static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_Q) - LE::Input::IsKeyPressed(SDL_SCANCODE_E));
+			moveDir += m_Camera->GetRight() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_D) - LE::Input::IsKeyPressed(SDL_SCANCODE_A));
+			moveDir += m_Camera->GetForward() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_W) - LE::Input::IsKeyPressed(SDL_SCANCODE_S));
+			moveDir.y += static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_E) - LE::Input::IsKeyPressed(SDL_SCANCODE_Q));
 			m_Camera->SetPos(m_Camera->GetPos() + moveDir * m_CameraSpeed * ts);
 		}
 
@@ -58,7 +58,7 @@ public:
 
 		// aqui seria tudo do imgui (o render e tal)
 		ImGui::Begin("Debug");
-		if (ImGui::DragFloat("OrthoSize", &m_Camera->GetOrthoSize())) {
+		if (ImGui::DragFloat("OrthoSize", &m_Camera->GetOrthoSize(), 0.01f, 0.1f)) {
 			m_Camera->SetOrthoSize(m_Camera->GetOrthoSize());
 		}
 		glm::vec3 CamPos = m_Camera->GetPos();
@@ -183,7 +183,7 @@ public:
 
 		else if (event->type == SDL_EVENT_MOUSE_MOTION) { // MOUSE MOTION
 			if (m_RMBPressed) {
-				glm::vec2 newRotation = m_Camera->GetRot() + glm::vec2(-event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
+				glm::vec2 newRotation = m_Camera->GetRot() - glm::vec2(event->motion.yrel * 0.1f, event->motion.xrel * 0.1f);
 				m_Camera->SetRot(newRotation);
 			}
 		}
@@ -193,10 +193,10 @@ public:
 			if (m_RMBPressed) {
 				if (m_Camera->IsPerspective()) {
 					m_CameraSpeed += 0.1f * e.y;
-					m_CameraSpeed = glm::clamp(m_CameraSpeed, 0.1f, 50.0f);
+					m_CameraSpeed = glm::clamp(m_CameraSpeed, 0.1f, 100.0f);
 				}
 				else {
-					m_Camera->SetOrthoSize(m_Camera->GetOrthoSize() - (0.1f * e.y));
+					m_Camera->SetOrthoSize(m_Camera->GetOrthoSize() - (0.05f * e.y));
 				}
 			}
 		}
@@ -274,7 +274,7 @@ private:
 	}
 
 private:
-	Camera* m_Camera = nullptr;
+	LE::Camera* m_Camera = nullptr;
 	std::unique_ptr<LE::Scene> m_ActiveScene;
 	std::unique_ptr<LE::Scene> m_PausedScene;
 	LE::Entity m_SelectedEntity;

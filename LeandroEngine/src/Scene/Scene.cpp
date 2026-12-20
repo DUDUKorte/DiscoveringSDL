@@ -53,7 +53,7 @@ namespace LE {
 		}
 	}
 
-	void Scene::OnUpdateEditor(float ts, Camera* editorCamera)
+	void Scene::OnUpdateEditor(float ts, LE::Camera* editorCamera)
 	{
 		/// PHYSICS ENGINE TICK
 		LE::PhysicsEngine::UpdateAndCheckCollision(this);

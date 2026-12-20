@@ -11,15 +11,15 @@ class ControlPanel {
 public:
 	ControlPanel() {};
 
-	inline void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode, glm::vec3& bgColor);
+	inline void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, LE::Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode, glm::vec3& bgColor);
 	inline void OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	inline void OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	inline void OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
 	inline bool OnImGuiRenderGameOpt(glm::vec3& bgColor);
-	inline void OnImGuiRenderRendererOpt(Camera* camera);
+	inline void OnImGuiRenderRendererOpt(LE::Camera* camera);
 	inline void OnImGuiRenderProjectOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	// aimeudeusquefuncaogigante
-	inline void OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
+	inline void OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, LE::Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
 
 	inline void SetBeginPlayCallback(std::function<void()> func) { m_BeginPlayCallback = std::move(func); };
 
@@ -31,7 +31,7 @@ private:
 	std::function<void()> m_BeginPlayCallback = nullptr;
 };
 
-void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode, glm::vec3& bgColor)
+void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, LE::Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode, glm::vec3& bgColor)
 {
 	ImGui::Begin("Control Panel");
 	m_Focused = ImGui::IsWindowFocused();
@@ -168,7 +168,7 @@ bool ControlPanel::OnImGuiRenderGameOpt(glm::vec3& bgColor)
 	return bReturning;
 }
 
-void ControlPanel::OnImGuiRenderRendererOpt(Camera* camera)
+void ControlPanel::OnImGuiRenderRendererOpt(LE::Camera* camera)
 {
 	ImGui::SeparatorText("Renderer Options");
 	const char* algorithms[] = { "Constant", "Gouraud", "Phong", "FastPhong" };
@@ -213,7 +213,7 @@ void ControlPanel::OnImGuiRenderProjectOpt(LE::Scene* activeScene, LE::Entity& s
 	}
 }
 
-void ControlPanel::OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
+void ControlPanel::OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selectedEntity, LE::Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
 {
 	ImGuizmo::OPERATION imGuizmoOperation = ImGuizmo::TRANSLATE;
 	ImGuizmo::MODE imGuizmoMode = ImGuizmo::WORLD;

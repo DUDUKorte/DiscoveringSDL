@@ -3,9 +3,9 @@
 #include <entt/entt.hpp>
 #include <memory>
 
-class Camera;
 
 namespace LE {
+	class Camera;
 
 	class Entity;
 
@@ -22,7 +22,7 @@ namespace LE {
 		template <typename Component>
 		void CopyEnttComponent(Entity srcEntity, Entity& dstEntity);
 
-		void OnUpdateEditor(float ts, Camera* editorCamera);
+		void OnUpdateEditor(float ts, LE::Camera* editorCamera);
 		void OnUpdateRuntime(float ts);
 
 		entt::registry& Reg() { return m_Registry; }

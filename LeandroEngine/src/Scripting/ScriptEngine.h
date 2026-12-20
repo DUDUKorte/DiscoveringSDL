@@ -8,10 +8,10 @@
 #include <vector>
 #include <functional>
 
-class Camera;
 union SDL_Event;
 
 namespace LE {
+	class Camera;
 
 	class Scene;
 	class Entity;
@@ -23,7 +23,7 @@ namespace LE {
 
 		// Contexto
 		static void SetActiveScene(Scene* scene);
-		static void SetActiveCamera(Camera* camera);
+		static void SetActiveCamera(LE::Camera* camera);
 		static void SetBGColorPtr(glm::vec3* bgColor);
 		static void SetRestartGameCallback(std::function<void()> callback);
 		static void SetPlaySoundCallback(std::function<void(const std::string&, float)> callback);
@@ -53,7 +53,7 @@ namespace LE {
 		static std::vector<entt::entity> s_PendingDestroy;
 
 		static Scene* s_ActiveScene;
-		static Camera* s_ActiveCamera;
+		static LE::Camera* s_ActiveCamera;
 		static glm::vec3* s_BGColor;
 		static std::function<void()> s_OnRestartGame;
 		static std::function<void(const std::string&, float)> s_OnPlaySound;

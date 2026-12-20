@@ -186,7 +186,7 @@ namespace LE {
 		entt::entity ignoreEntity,
 		bool drawDebug,
 		bool ignoreCollisionEnabled,
-		const Camera* debugCamera,
+		const LE::Camera* debugCamera,
 		bool usePerspective)
 	{
 		RaycastHit raycastResult;
@@ -261,7 +261,7 @@ namespace LE {
 		return raycastResult;
 	}
 
-	void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const Camera* camera, bool usePerspective)
+	void PhysicsEngine::DrawRayDebug(glm::vec3 origin, glm::vec3 direction, float maxDist, const RaycastHit& hit, const LE::Camera* camera, bool usePerspective)
 	{
 		if (!camera) return;
 
