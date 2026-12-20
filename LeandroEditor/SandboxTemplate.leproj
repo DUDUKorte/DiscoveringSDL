@@ -1,0 +1,555 @@
+{
+    "Entities": [
+        {
+            "MaterialComponent": {
+                "AffectedByLights": true,
+                "Ambient": 0.164000004529953,
+                "BaseColor": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "Diffuse": 0.6700000166893005,
+                "Shininess": 15.5,
+                "Specular": 1.0
+            },
+            "MeshComponent": {
+                "HiddenInGame": false,
+                "ObjPath": "./Assets/sphere_tri.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Sphere"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": false,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    0.9999989867210388
+                ],
+                "LocalMin": [
+                    -0.9999989867210388,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": true,
+                "SimulatePhysics": false,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    2.1688127517700195,
+                    16.453493118286133,
+                    43.99019241333008
+                ],
+                "Rotation": [
+                    0.0,
+                    -0.0,
+                    0.0
+                ],
+                "Scale": [
+                    1.809999942779541,
+                    1.809999942779541,
+                    1.809999942779541
+                ]
+            }
+        },
+        {
+            "LightComponent": {
+                "Color": [
+                    0.0,
+                    0.0,
+                    1.0
+                ],
+                "Intensity": 1.0,
+                "MaxDistance": 61.0,
+                "Type": 1
+            },
+            "MaterialComponent": {
+                "AffectedByLights": false,
+                "Ambient": 0.20000000298023224,
+                "BaseColor": [
+                    0.0,
+                    0.33571457862854004,
+                    1.0
+                ],
+                "Diffuse": 0.699999988079071,
+                "Shininess": 32.0,
+                "Specular": 0.5
+            },
+            "MeshComponent": {
+                "HiddenInGame": true,
+                "ObjPath": "./Assets/sphere.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Blue Light"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": false,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    0.9999989867210388
+                ],
+                "LocalMin": [
+                    -0.9999989867210388,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": true,
+                "SimulatePhysics": false,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    -7.286097526550293,
+                    15.516752243041992,
+                    44.57184600830078
+                ],
+                "Rotation": [
+                    0.0,
+                    -0.0,
+                    0.0
+                ],
+                "Scale": [
+                    0.5299999713897705,
+                    0.5299999713897705,
+                    0.5299999713897705
+                ]
+            }
+        },
+        {
+            "LightComponent": {
+                "Color": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "Intensity": 0.5,
+                "MaxDistance": 111.0,
+                "Type": 1
+            },
+            "MaterialComponent": {
+                "AffectedByLights": false,
+                "Ambient": 0.20000000298023224,
+                "BaseColor": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "Diffuse": 0.699999988079071,
+                "Shininess": 32.0,
+                "Specular": 0.5
+            },
+            "MeshComponent": {
+                "HiddenInGame": true,
+                "ObjPath": "./Assets/sphere.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Red Light"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": false,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    0.9999989867210388
+                ],
+                "LocalMin": [
+                    -0.9999989867210388,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": true,
+                "SimulatePhysics": false,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    7.860510349273682,
+                    8.8811616897583,
+                    43.64899826049805
+                ],
+                "Rotation": [
+                    0.0,
+                    -0.0,
+                    0.0
+                ],
+                "Scale": [
+                    0.44999995827674866,
+                    0.44999995827674866,
+                    0.44999995827674866
+                ]
+            }
+        },
+        {
+            "MaterialComponent": {
+                "AffectedByLights": true,
+                "Ambient": 0.06800000369548798,
+                "BaseColor": [
+                    1.0,
+                    0.7623469233512878,
+                    0.5107142925262451
+                ],
+                "Diffuse": 0.9279999732971191,
+                "Shininess": 32.0,
+                "Specular": 0.11699999868869781
+            },
+            "MeshComponent": {
+                "HiddenInGame": false,
+                "ObjPath": "./Assets/joel.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Joel"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": true,
+                "LocalMax": [
+                    3.6078639030456543,
+                    10.220351219177246,
+                    1.1272200345993042
+                ],
+                "LocalMin": [
+                    -3.607800006866455,
+                    -0.008274000138044357,
+                    -1.755519986152649
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": false,
+                "SimulatePhysics": true,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    0.0,
+                    18.110000610351563,
+                    50.0
+                ],
+                "Rotation": [
+                    0.0,
+                    180.0,
+                    180.0
+                ],
+                "Scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            }
+        },
+        {
+            "LightComponent": {
+                "Color": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "Intensity": 1.0,
+                "MaxDistance": 500.0,
+                "Type": 0
+            },
+            "MaterialComponent": {
+                "AffectedByLights": false,
+                "Ambient": 0.20000000298023224,
+                "BaseColor": [
+                    0.971428632736206,
+                    1.0,
+                    0.0
+                ],
+                "Diffuse": 0.699999988079071,
+                "Shininess": 32.0,
+                "Specular": 0.5
+            },
+            "MeshComponent": {
+                "HiddenInGame": true,
+                "ObjPath": "./Assets/sphere.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Sun"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": false,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    0.9999989867210388
+                ],
+                "LocalMin": [
+                    -0.9999989867210388,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": true,
+                "SimulatePhysics": false,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    -13.390000343322754,
+                    -23.299999237060547,
+                    7.309999942779541
+                ],
+                "Rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            }
+        },
+        {
+            "MaterialComponent": {
+                "AffectedByLights": true,
+                "Ambient": 0.6010000109672546,
+                "BaseColor": [
+                    0.800000011920929,
+                    0.800000011920929,
+                    0.800000011920929
+                ],
+                "Diffuse": 0.628000020980835,
+                "Shininess": 32.0,
+                "Specular": 0.10499999672174454
+            },
+            "MeshComponent": {
+                "HiddenInGame": false,
+                "ObjPath": "./Assets/cubo.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Floor"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": true,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "LocalMin": [
+                    -1.0,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": false,
+                "SimulatePhysics": false,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    0.0,
+                    20.0,
+                    50.0
+                ],
+                "Rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "Scale": [
+                    50.0,
+                    1.0,
+                    50.0
+                ]
+            }
+        },
+        {
+            "MaterialComponent": {
+                "AffectedByLights": true,
+                "Ambient": 0.20000000298023224,
+                "BaseColor": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "Diffuse": 0.699999988079071,
+                "Shininess": 32.0,
+                "Specular": 0.5
+            },
+            "MeshComponent": {
+                "HiddenInGame": false,
+                "ObjPath": "./Assets/cubo.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Cube_1"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": true,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "LocalMin": [
+                    -1.0,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": false,
+                "SimulatePhysics": true,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    -5.2780070304870605,
+                    16.362112045288086,
+                    47.21700668334961
+                ],
+                "Rotation": [
+                    0.0,
+                    27.927858352661133,
+                    0.0
+                ],
+                "Scale": [
+                    1.0099984407424927,
+                    1.0099999904632568,
+                    1.0099984407424927
+                ]
+            }
+        },
+        {
+            "MaterialComponent": {
+                "AffectedByLights": true,
+                "Ambient": 0.4009999930858612,
+                "BaseColor": [
+                    0.0,
+                    0.8714284896850586,
+                    1.0
+                ],
+                "Diffuse": 0.8799999952316284,
+                "Shininess": 33.0,
+                "Specular": 0.8080000281333923
+            },
+            "MeshComponent": {
+                "HiddenInGame": false,
+                "ObjPath": "./Assets/cubo.obj",
+                "Visible": true
+            },
+            "NameComponent": {
+                "Name": "Cube_2"
+            },
+            "PhysicsComponent": {
+                "Channel": 0,
+                "CollisionEnabled": true,
+                "LocalMax": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "LocalMin": [
+                    -1.0,
+                    -1.0,
+                    -1.0
+                ],
+                "Offset": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "ShowDebug": false,
+                "SimulatePhysics": true,
+                "SizeScale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "TransformComponent": {
+                "Position": [
+                    7.357457160949707,
+                    14.14398193359375,
+                    47.91945266723633
+                ],
+                "Rotation": [
+                    -2.7863981813425198e-05,
+                    76.09205627441406,
+                    -2.8802522137993947e-05
+                ],
+                "Scale": [
+                    1.9634978771209717,
+                    1.9634997844696045,
+                    1.9634978771209717
+                ]
+            }
+        }
+    ],
+    "Scene": "Untitled"
+}
