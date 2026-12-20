@@ -43,7 +43,7 @@ namespace LE {
 		glm::vec3 obbPoints[8] = {};
 		glm::vec3 halfExtends = { 0.0f, 0.0f, 0.0f };
 
-		bool ShowDebug = true;
+		bool ShowDebug = false;
 		std::vector<CollisionHit> OutHits;
 	};
 

@@ -250,6 +250,7 @@ void InspectorPanel::OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity)
 
 	ImGui::Checkbox("Simulate Physics", &physComp.SimulatePhysics);
 	ImGui::Checkbox("Collision Enabled", &physComp.CollisionEnabled);
+	ImGui::Checkbox("Draw Debug", &physComp.BB.ShowDebug);
 
 	const char* channels[] = { "WorldStatic", "PlayerMesh", "TriggerMesh" };
 	int currentChannel = static_cast<int>(physComp.Channel);

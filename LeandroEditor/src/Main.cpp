@@ -11,7 +11,7 @@ public:
 	EditorLayer() : Layer("MainLayer") {
 		// O INIT AQUI
 		m_Camera = new Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective);
-		m_BgColor = { 0.2f, 0.2f, 0.2f };
+		m_BgColor = { 0.42f, 1.0f, 0.98f };
 		m_ActiveScene = std::make_unique<LE::Scene>();
 
 		// SCRIPTS
@@ -70,12 +70,14 @@ public:
 		// desenha os paineis
 
 		// Control panel
-		m_ControlPanel.OnImGuiRender(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode);
+		m_ControlPanel.OnImGuiRender(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode, m_BgColor);
 		// Inspector
 		m_InspectorPanel.OnImGuiRender(m_SelectedEntity);
 
 		// Draw debug boxes do physics engine
-		LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
+		if (!m_GameStarted) {
+			LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
+		}
 		
 		/// DRAW GuIZMO
 		if (m_Camera && !m_GameStarted && m_SelectedEntity && !m_RMBPressed) {

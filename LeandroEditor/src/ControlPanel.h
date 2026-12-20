@@ -11,11 +11,11 @@ class ControlPanel {
 public:
 	ControlPanel() {};
 
-	inline void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
+	inline void OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode, glm::vec3& bgColor);
 	inline void OnImGuiRenderOutliner(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	inline void OnImGuiRenderCreateOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	inline void OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode);
-	inline bool OnImGuiRenderGameOpt();
+	inline bool OnImGuiRenderGameOpt(glm::vec3& bgColor);
 	inline void OnImGuiRenderRendererOpt(Camera* camera);
 	inline void OnImGuiRenderProjectOpt(LE::Scene* activeScene, LE::Entity& selectedEntity);
 	// aimeudeusquefuncaogigante
@@ -31,14 +31,14 @@ private:
 	std::function<void()> m_BeginPlayCallback = nullptr;
 };
 
-void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode)
+void ControlPanel::OnImGuiRender(LE::Scene* activeScene, LE::Entity& selectedEntity, Camera* camera, GuizmoOperation& guizmoOp, GuizmoMode& guizmoMode, glm::vec3& bgColor)
 {
 	ImGui::Begin("Control Panel");
 	m_Focused = ImGui::IsWindowFocused();
 	OnImGuiRenderOutliner(activeScene, selectedEntity);
 	OnImGuiRenderCreateOpt(activeScene, selectedEntity);
 	OnImGuiRenderEditorModes(guizmoOp, guizmoMode);
-	OnImGuiRenderGameOpt();
+	OnImGuiRenderGameOpt(bgColor);
 	OnImGuiRenderRendererOpt(camera);
 	OnImGuiRenderProjectOpt(activeScene, selectedEntity);
 	ImGui::End();
@@ -144,7 +144,7 @@ void ControlPanel::OnImGuiRenderEditorModes(GuizmoOperation& guizmoOp, GuizmoMod
 
 }
 
-bool ControlPanel::OnImGuiRenderGameOpt()
+bool ControlPanel::OnImGuiRenderGameOpt(glm::vec3& bgColor)
 {
 	bool bReturning = false;
 	ImGuiIO& io = ImGui::GetIO(); (void)io;
@@ -156,6 +156,9 @@ bool ControlPanel::OnImGuiRenderGameOpt()
 		}
 		bReturning = true;
 	}
+
+	ImGui::ColorEdit3("BG Color", glm::value_ptr(bgColor));
+
 	// bool m_GameSimulate = false;
 	// ImGui::Checkbox("Simulate", &m_GameSimulate); // TODO
 
