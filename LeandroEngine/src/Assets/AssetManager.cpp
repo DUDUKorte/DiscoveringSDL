@@ -1,10 +1,10 @@
 #include "AssetManager.h"
 #include <Core/Log.h>
 #include <Core/LeandroMath.h>
+#include <Renderer/Renderer3D.h>
 
 #include <filesystem>
 #include <fstream>
-
 #include <charconv>
 #include <cstring>
 
@@ -15,7 +15,14 @@
 #include <windows.h>
 #include <commdlg.h>
 #endif
-#include "Renderer/Renderer3D.h"
+
+
+
+#define TINYGLTF_IMPLEMENTATION
+#define TINYGLYF_NO_STB_IMAGE_WRITE
+#define STB_IMAGE_IMPLEMENTATION
+#include <tiny_gltf_v3.h>
+#include <stb_image.h>
 
 std::vector<std::shared_ptr<LE::MeshAsset>> LE::AssetManager::m_MeshAssetCache = {};
 
@@ -49,7 +56,13 @@ std::shared_ptr<LE::MeshAsset> LE::AssetManager::LoadMesh(std::string path)
 	// Caso constrário carrega o obj e retorna um novo shared pointer
 	std::shared_ptr<MeshAsset> newMesh = std::make_shared<MeshAsset>();
 	
-	LoadObjFile(path, newMesh); //carrega na gpu/vram
+	if (std::filesystem::absolute(path).extension() == ".gltf" || std::filesystem::absolute(path).extension() == ".glb") {
+		LoadGLTFFile(path, newMesh);
+	}
+	else {
+		LoadObjFile(path, newMesh); //carrega na gpu/vram
+	}
+
 	//salva cache
 	m_MeshAssetCache.emplace_back(newMesh);
 
@@ -68,7 +81,7 @@ std::string LE::AssetManager::OpenObjFileDialog() // https://winprog.org/tutoria
 	ofn.lpstrFile = filePath;
 	ofn.nMaxFile = sizeof(filePath);
 	// Filtro: Nome exibido \0 Extensão \0
-	ofn.lpstrFilter = "Wavefront OBJ (*.obj)\0*.obj\0Todos os Arquivos (*.*)\0*.*\0";
+	ofn.lpstrFilter = "Wavefront OBJ (*.obj); GLTF (*.gltf); GLB (*.glb)\0*.obj;*.gltf;*.glb\0Todos os Arquivos (*.*)\0*.*\0";
 	ofn.nFilterIndex = 1;
 	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 
@@ -390,16 +403,144 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
 }
 
+struct accessorData {
+	accessorData(int32_t idx, tg3_model& model) {
+		if (idx >= 0) {
+			accessor = model.accessors[idx];
+			if (accessor.buffer_view >= 0) {
+				bufView = model.buffer_views[accessor.buffer_view];
+				buf = model.buffers[bufView.buffer];
+				basePtr = buf.data.data + bufView.byte_offset + accessor.byte_offset;
+				stride = tg3_accessor_byte_stride(&accessor, &bufView);
+			}
+		}
+	}
 
+	tg3_accessor accessor = {};
+	tg3_buffer_view bufView = {};
+	tg3_buffer buf = {};
+	const uint8_t* basePtr = nullptr;
+	int32_t stride = 0;
+};
 
-std::vector<std::string> LE::AssetManager::split(const std::string& str, char delim)
+void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAsset> mesh)
 {
-	std::vector<std::string> items;
-	std::stringstream sstream(str);
-	std::string item;
+	tg3_parse_options opts;
+	tg3_error_stack errors;
+	tg3_model model;
 
-	while (std::getline(sstream, item, delim))
-		items.push_back(item);
+	tg3_parse_options_init(&opts);
+	tg3_error_stack_init(&errors);
 
-	return items;
+	tg3_error_code err = tg3_parse_file(&model, &errors, path.c_str(), path.size(), &opts);
+	if (err != TG3_OK) {
+		for (uint32_t i = 0; i < errors.count; i++) {
+			std::string errorMessage = "[" + std::to_string((int)errors.entries[i].severity) + "]" + (errors.entries[i].message ? (std::string(errors.entries[i].message)) : "(null)");
+			LE_ERROR(errorMessage);
+			//fprintf(stderr, "[%d] %s\n", (int)errors.entries[i].severity, errors.entries[i].message ? errors.entries[i].message : "(null)");
+		}
+		tg3_model_free(&model);
+		tg3_error_stack_free(&errors);
+		return;
+	}
+
+	// use mode here
+	LE_INFO("MODEL LOADED SUCCESSFULLY!!!");
+	std::vector<GPUVertex> gpuVertices;
+	glm::vec3 minV(FLT_MAX);
+	glm::vec3 maxV(-FLT_MAX);
+
+	for (uint32_t i = 0; i < model.meshes_count; i++) {
+		tg3_mesh meshData = model.meshes[i];
+		for (uint32_t j = 0; j < meshData.primitives_count; j++) {
+			tg3_primitive prim = meshData.primitives[j];
+			if (prim.mode != TG3_MODE_TRIANGLES) { continue; }
+
+			int32_t posAccessorIdx = -1;
+			int32_t normAccessorIdx = -1;
+			int32_t uvAccessorIdx = -1;
+
+			for (uint32_t k = 0; k < prim.attributes_count; k++) {
+				tg3_str_int_pair attr = prim.attributes[k];
+				tg3_str key = attr.key;
+				std::string_view currentAttr = std::string_view(key.data, key.len);
+				if (currentAttr == "POSITION") {
+					posAccessorIdx = attr.value;
+				}
+				else if (currentAttr == "NORMAL") {
+					normAccessorIdx = attr.value;
+				}
+				else if (currentAttr == "TEXTCOORD_0") {
+					uvAccessorIdx = attr.value;
+				}
+			}
+
+			if (posAccessorIdx < 0) { continue; }
+			accessorData posAccessor(posAccessorIdx, model);
+			accessorData normAccessor(normAccessorIdx, model);
+			accessorData uvAccessor(uvAccessorIdx, model);
+			
+			auto addVertex = [&](uint32_t vIdx) {
+				glm::vec3 pos(0.0f);
+				std::memcpy(&pos, posAccessor.basePtr + (size_t)vIdx * posAccessor.stride, sizeof(glm::vec3));
+				
+				glm::vec3 norm(0.0f, 1.0f, 0.0f);
+				if (normAccessor.basePtr) {
+					std::memcpy(&norm, normAccessor.basePtr + (size_t)vIdx * posAccessor.stride, sizeof(glm::vec3));
+				}
+
+				// TODO usar UV para texturas aqui!!!!
+				glm::vec2 uv(0.0f);
+				if (uvAccessor.basePtr) {
+					std::memcpy(&uv, uvAccessor.basePtr + (size_t)vIdx * uvAccessor.stride, sizeof(glm::vec2));
+				}
+
+				minV = glm::min(minV, pos);
+				maxV = glm::max(maxV, pos);
+				gpuVertices.push_back({ pos, norm });
+			};
+
+			if (prim.indices >= 0) {
+				accessorData idxAccessor(prim.indices, model);
+				if (!idxAccessor.basePtr) { continue; }
+
+				for (uint64_t idx = 0; idx < idxAccessor.accessor.count; idx++) {
+					const uint8_t* ptr = idxAccessor.basePtr + (size_t)idx * idxAccessor.stride;
+					uint32_t vIdx = 0;
+
+					if (idxAccessor.accessor.component_type == TG3_COMPONENT_TYPE_UNSIGNED_SHORT) {
+						uint16_t val = 0;
+						std::memcpy(&val, ptr, sizeof(uint16_t));
+						vIdx = val;
+					}
+					else if (idxAccessor.accessor.component_type == TG3_COMPONENT_TYPE_UNSIGNED_INT) {
+						std::memcpy(&vIdx, ptr, sizeof(uint32_t));
+					}
+					else if (idxAccessor.accessor.component_type == TG3_COMPONENT_TYPE_UNSIGNED_BYTE) {
+						vIdx = *ptr;
+					}
+
+					addVertex(vIdx);
+				}
+			}
+			else {
+				for (uint64_t vIdx = 0; vIdx < posAccessor.accessor.count; vIdx++) {
+					addVertex(static_cast<uint32_t>(vIdx));
+				}
+			}
+		}
+	}
+
+	mesh->FilePath = path;
+	if (gpuVertices.empty()) {
+		minV = glm::vec3(0.0f);
+		maxV = glm::vec3(0.0f);
+	}
+	mesh->LocalMin = minV;
+	mesh->LocalMax = maxV;
+
+	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
+
+	tg3_model_free(&model);
+	tg3_error_stack_free(&errors);
 }

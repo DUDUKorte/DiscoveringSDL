@@ -21,7 +21,7 @@ namespace LE {
 
 	private:
 		static void LoadObjFile(std::string path, std::shared_ptr<LE::MeshAsset> mesh);
-		static std::vector<std::string> split(const std::string& str, char delim);
+		static void LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAsset> mesh);
 	
 	private:
 		static std::vector<std::shared_ptr<MeshAsset>> m_MeshAssetCache;

@@ -123,10 +123,10 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions);TINYGLTF3_ENABLE_FS;;_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir)LeandroEngine/vendor/entt/single_include/;$(SolutionDir)LeandroEngine/vendor/nlohmann/;$(SolutionDir)Lua/src/;$(SolutionDir)LeandroEngine/vendor/sol/;$(SolutionDir)LeandroEngine/vendor/ImGuizmo/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/backends/;$(SolutionDir)LeandroEngine/vendor/SDL/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/;$(SolutionDir)LeandroEngine/vendor/spdlog/include/;$(SolutionDir)LeandroEngine/vendor/glm;$(SolutionDir)LeandroEngine/src/;$(VULKAN_SDK)/Include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)LeandroEngine/vendor/tinygltf/;$(SolutionDir)LeandroEngine/vendor/stb_image/;$(SolutionDir)LeandroEngine/vendor/entt/single_include/;$(SolutionDir)LeandroEngine/vendor/nlohmann/;$(SolutionDir)Lua/src/;$(SolutionDir)LeandroEngine/vendor/sol/;$(SolutionDir)LeandroEngine/vendor/ImGuizmo/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/backends/;$(SolutionDir)LeandroEngine/vendor/SDL/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/;$(SolutionDir)LeandroEngine/vendor/spdlog/include/;$(SolutionDir)LeandroEngine/vendor/glm;$(SolutionDir)LeandroEngine/src/;$(VULKAN_SDK)/Include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -146,10 +146,10 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions);TINYGLTF3_ENABLE_FS;;_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir)LeandroEngine/vendor/entt/single_include/;$(SolutionDir)LeandroEngine/vendor/nlohmann/;$(SolutionDir)Lua/src/;$(SolutionDir)LeandroEngine/vendor/sol/;$(SolutionDir)LeandroEngine/vendor/ImGuizmo/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/backends/;$(SolutionDir)LeandroEngine/vendor/SDL/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/;$(SolutionDir)LeandroEngine/vendor/spdlog/include/;$(SolutionDir)LeandroEngine/vendor/glm;$(SolutionDir)LeandroEngine/src/;$(VULKAN_SDK)/Include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)LeandroEngine/vendor/tinygltf/;$(SolutionDir)LeandroEngine/vendor/stb_image/;$(SolutionDir)LeandroEngine/vendor/entt/single_include/;$(SolutionDir)LeandroEngine/vendor/nlohmann/;$(SolutionDir)Lua/src/;$(SolutionDir)LeandroEngine/vendor/sol/;$(SolutionDir)LeandroEngine/vendor/ImGuizmo/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/backends/;$(SolutionDir)LeandroEngine/vendor/SDL/;$(SolutionDir)LeandroEngine/vendor/ImGui/imgui/;$(SolutionDir)LeandroEngine/vendor/spdlog/include/;$(SolutionDir)LeandroEngine/vendor/glm;$(SolutionDir)LeandroEngine/src/;$(VULKAN_SDK)/Include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <OpenMPSupport>true</OpenMPSupport>
     </ClCompile>
@@ -188,6 +188,7 @@
     <ClCompile Include="vendor\ImGui\imgui\imgui_draw.cpp" />
     <ClCompile Include="vendor\ImGui\imgui\imgui_tables.cpp" />
     <ClCompile Include="vendor\ImGui\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="vendor\tinygltf\tiny_gltf_v3.c" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lua\Lua.vcxproj">
