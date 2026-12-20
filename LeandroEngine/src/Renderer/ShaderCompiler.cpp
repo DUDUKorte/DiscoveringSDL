@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 #include <shaderc/shaderc.hpp>
 
-SDL_GPUShader* LE::ShaderCompiler::CompileGLSL(SDL_GPUDevice* device, const char* source, ShaderStage stage, uint32_t numUniformBuffers)
+SDL_GPUShader* LE::ShaderCompiler::CompileGLSL(SDL_GPUDevice* device, const char* source, ShaderStage stage, uint32_t numUniformBuffers, uint32_t numSamplers)
 {
 	shaderc_shader_kind kind;
 	switch (stage) {
@@ -36,6 +36,7 @@ SDL_GPUShader* LE::ShaderCompiler::CompileGLSL(SDL_GPUDevice* device, const char
 	shaderInfo.format = SDL_GPU_SHADERFORMAT_SPIRV; // avisar q é SPIRV né, se n vai crashar
 	shaderInfo.stage = stage == ShaderStage::Fragment ? SDL_GPU_SHADERSTAGE_FRAGMENT : SDL_GPU_SHADERSTAGE_VERTEX; // vertex/fragment
 	shaderInfo.num_uniform_buffers = numUniformBuffers;
+	shaderInfo.num_samplers = numSamplers;
 
 	return SDL_CreateGPUShader(device, &shaderInfo); //shader SDL criado com sucesso óia só q coisa legal, fizemos um compilador de shader vulkan :D
 }

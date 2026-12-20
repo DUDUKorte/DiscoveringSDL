@@ -11,6 +11,7 @@
 
 namespace LE {
 	SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
+	std::shared_ptr<TextureAsset> Renderer3D::s_WhiteTexture = nullptr;
 
 	glm::vec3 Renderer3D::AmbientLight = { 0.2f, 0.2f, 0.2f };
 	LightAlgorithms Renderer3D::LightAlgorithm = Constant;
@@ -34,9 +35,11 @@ namespace LE {
 
 	layout(location = 0) in vec3 inPosition;
 	layout(location = 1) in vec3 inNormal;
+	layout(location = 2) in vec2 inTexCoord;
 
 	layout(location = 0) out vec3 fragWorldPos;
 	layout(location = 1) out vec3 fragNormal;
+	layout(location = 2) out vec2 fragTexCoord;
 
 	layout(set = 1, binding = 0) uniform VertexUniforms {
 		mat4 modelMatrix;
@@ -49,6 +52,7 @@ namespace LE {
 		vec4 worldPos = ubo.modelMatrix * vec4(inPosition, 1.0);
 		fragWorldPos = worldPos.xyz;
 		fragNormal = normalize(mat3(ubo.normalMatrix) * inNormal);
+		fragTexCoord = inTexCoord;
 		gl_Position = ubo.viewProjMatrix * worldPos;
 	}
 	)";
@@ -58,67 +62,94 @@ namespace LE {
 
 	layout(location = 0) in vec3 fragWorldPos;
 	layout(location = 1) in vec3 fragNormal;
-	layout(location = 2) in vec3 fragGouraudColor;
+	layout(location = 2) in vec2 fragTexCoord;
 
 	layout(location = 0) out vec4 outColor;
 
 	struct GPULight {
-		vec4 posAndType;
-		vec4 colorAndMaxDist;
+		vec4 posAndType;      // xyz = position, w = 0.0 (Directional) ou 1.0 (Point)
+		vec4 colorAndMaxDist; // rgb = color * intensity, w = maxDistance
 	};
 
-	layout(set = 3, binding = 0) uniform LightingUniforms {
-		vec4 baseColor;
-		vec4 materialProps;
-		int perspective;
-	} lightUbo;
+	layout(set = 2, binding = 0) uniform sampler2D uAlbedoMap;
 
-	layout(set = 3, binding = 1) uniform SceneUniforms{
-		vec4 ambientLight;
-		int lightAlgorithm;
-		int numLights;		
+	layout(set = 3, binding = 0) uniform MaterialUniforms {
+		vec4 baseColor;     // rgb = tint/cor base, a = alpha
+		vec4 materialProps; // x = ambient, y = diffuse, z = specular, w = shininess
+		int affectedByLights;
+		int pad0;
+		int pad1;
+		int pad2;
+	} matUbo;
+
+	layout(set = 3, binding = 1) uniform SceneUniforms {
+		vec4 ambientLight;  // rgb = cor ambiente
+		vec4 cameraPos;     // xyz = posição da câmera no mundo
+		int numLights;
+		int pad0;
+		int pad1;
+		int pad2;
 		GPULight lights[16];
 	} sceneUbo;
 
-	vec3 EvaluateLighting(vec3 normal, vec3 worldPos) {
+	vec3 EvaluateBlinnPhong(vec3 normal, vec3 worldPos, vec3 albedo) {
 		vec3 N = normalize(normal);
-		vec3 baseCol = lightUbo.baseColor.rgb;
-		vec3 ambient = sceneUbo.ambientLight.rgb * lightUbo.materialProps.x * baseCol;
+		vec3 V = normalize(sceneUbo.cameraPos.xyz - worldPos);
+
+		vec3 ambient = sceneUbo.ambientLight.rgb * matUbo.materialProps.x * albedo;
 		vec3 diffuse = vec3(0.0);
 		vec3 specular = vec3(0.0);
-		vec3 V = vec3(0.0, 0.0, -1.0);
 
 		for (int i = 0; i < sceneUbo.numLights; i++) {
 			vec3 lightPos = sceneUbo.lights[i].posAndType.xyz;
 			float isPoint = sceneUbo.lights[i].posAndType.w;
-			vec3 lightIntensity = sceneUbo.lights[i].colorAndMaxDist.rgb;
+			vec3 lightColor = sceneUbo.lights[i].colorAndMaxDist.rgb;
 			float maxDist = sceneUbo.lights[i].colorAndMaxDist.w;
 
-			float dist = distance(worldPos, lightPos);
+			vec3 toLight = lightPos - worldPos;
+			float dist = length(toLight);
 			float attenuation = 1.0;
 
 			if (isPoint > 0.5) {
 				if (dist > maxDist) continue;
-				attenuation = pow(1.0 - (clamp(dist / maxDist, 0.0, 1.0)), 2.0);
-				//fatAtenuacao = glm::pow(1.0f - glm::clamp(lightDistance / light->GetMaxDistance(), 0.0f, 1.0f), 2.0f);
+				float factor = 1.0 - clamp(dist / maxDist, 0.0, 1.0);
+				attenuation = factor * factor;
 			}
 
-			vec3 L = normalize(lightPos - worldPos);
+			vec3 L = (dist > 0.0001) ? (toLight / dist) : vec3(0.0, 1.0, 0.0);
 			float diff = max(dot(N, L), 0.0);
-			diffuse += diff * lightIntensity * lightUbo.materialProps.y * baseCol * attenuation;
+			diffuse += diff * lightColor * matUbo.materialProps.y * albedo * attenuation;
 
 			if (diff > 0.0) {
-				vec3 R = reflect(-L, N);
-				float spec = pow(max(dot(R, V), 0.0), lightUbo.materialProps.w);
-				specular += spec * lightIntensity * lightUbo.materialProps.z * attenuation;
+				vec3 H = normalize(L + V);
+				float spec = pow(max(dot(N, H), 0.0), max(matUbo.materialProps.w, 1.0));
+				specular += spec * lightColor * matUbo.materialProps.z * attenuation;
 			}
 		}
+
 		return clamp(ambient + diffuse + specular, 0.0, 1.0);
 	}
 
 	void main() {
-		outColor = vec4(EvaluateLighting(fragNormal, fragWorldPos), 1.0);
+		vec4 texSample = texture(uAlbedoMap, fragTexCoord);
+		float alpha = texSample.a * matUbo.baseColor.a;
+
+		// Descarta pixels transparentes (folhas, grades, cabelo com alpha cutout)
+		if (alpha < 0.1) {
+			discard;
+		}
+
+		vec3 albedo = texSample.rgb * matUbo.baseColor.rgb;
+
+		if (matUbo.affectedByLights == 0) {
+			outColor = vec4(albedo, alpha);
+			return;
+		}
+
+		vec3 finalColor = EvaluateBlinnPhong(fragNormal, fragWorldPos, albedo);
+		outColor = vec4(finalColor, alpha);
 	}
+
 	)";
 
 
@@ -127,20 +158,9 @@ namespace LE {
 
 	layout(location = 0) in vec3 fragWorldPos;
 	layout(location = 1) in vec3 fragNormal;
-	layout(location = 2) in vec3 fragGouraudColor;
+	layout(location = 2) in vec2 fragTexCoord;
 
 	layout(location = 0) out vec4 outColor;
-
-	struct GPULight {
-		vec4 posAndType;
-		vec4 colorAndMaxDist;
-	};
-
-	layout(set = 3, binding = 0) uniform LightingUniforms {
-		vec4 baseColor;
-		vec4 materialProps;
-		int perspective;
-	} lightUbo;
 
 	void main() {
 		outColor = vec4(0.0, 0.0, 1.0, 1.0);
@@ -173,10 +193,15 @@ namespace LE {
 		// SHader compilation
 		// Da uma olhada nos coméntários da própria função do CompileGLSLToSDLShader (tá no .h)
 		m_VertexShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), vertexShaderSource, ShaderStage::Vertex, 1);
-		m_FragmentShaderFill = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderSource, ShaderStage::Fragment, 2);
-		m_FragmentShaderWireframe = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderWireframeSource, ShaderStage::Fragment, 1);
+		m_FragmentShaderFill = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderSource, ShaderStage::Fragment, 2, 1);
+		m_FragmentShaderWireframe = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), fragmentShaderWireframeSource, ShaderStage::Fragment, 0);
 
 		CreateGPUPipeline();
+
+		// criar textura branca padrão
+		uint8_t whitePixel[4] = { 255, 255, 255, 255 };
+		s_WhiteTexture = std::make_shared<TextureAsset>();
+		UploadTextureToGPU(s_WhiteTexture, whitePixel, 1, 1);
 	}
 
 
@@ -193,7 +218,7 @@ namespace LE {
 
 		// Aqui agnt 'ensina' pra gpu como ler cada vértice pq n é só putaria nessa vram nn
 		// principalmente pq tem a pos e o normal no vertex né
-		SDL_GPUVertexAttribute vertexAttributes[2] = {}; // tamanho 2 pq tem 2 variáveis na struct (dã)
+		SDL_GPUVertexAttribute vertexAttributes[3] = {}; // tamanho 2 pq tem 2 variáveis na struct (dã)
 		// position
 		vertexAttributes[0].location = 0; // lembra disso pq é como vamo pega o valor lá dentro do shader (location = x)
 		vertexAttributes[0].buffer_slot = 0;
@@ -205,6 +230,12 @@ namespace LE {
 		vertexAttributes[1].buffer_slot = 0;
 		vertexAttributes[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
 		vertexAttributes[1].offset = offsetof(GPUVertex, normal);
+
+		// uv
+		vertexAttributes[2].location = 2;
+		vertexAttributes[2].buffer_slot = 0;
+		vertexAttributes[2].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
+		vertexAttributes[2].offset = offsetof(GPUVertex, uv);
 
 		//Aí se quiser adicionar mais atributos é aqui pra baixo né, aí vai colocando vertexAttributes[i+1] (NÃO ESQUECE O LOCATION) (NEM O OFFSET)
 
@@ -225,7 +256,7 @@ namespace LE {
 		pipelineInfo.vertex_input_state.vertex_buffer_descriptions = &vertexBufferDesc;
 		pipelineInfo.vertex_input_state.num_vertex_buffers = 1; // acho difícil agnt ter mais de 1 vertex buffer
 		pipelineInfo.vertex_input_state.vertex_attributes = vertexAttributes;
-		pipelineInfo.vertex_input_state.num_vertex_attributes = 2; // Lembra de mudar aqui tbm se for adicioanr mais atributos no vertexShader!!!!!!
+		pipelineInfo.vertex_input_state.num_vertex_attributes = 3; // Lembra de mudar aqui tbm se for adicioanr mais atributos no vertexShader!!!!!!
 
 		pipelineInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL; // Preenche os triângulos, na teoria seria só mudar isso aqui pra fazer o outline (SDL_GPU_FILLMODE_LINE)
 		pipelineInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK; // Backface CUlling meio q 'automático' com o zbuffer q vamos passar
@@ -310,6 +341,62 @@ namespace LE {
 		SDL_ReleaseGPUTransferBuffer(s_GraphicsContext->GetDevice(), transferBuffer); // libera a memória compartilhada pq n vai mais usar
 	}
 
+	void Renderer3D::UploadTextureToGPU(std::shared_ptr<TextureAsset> texture, const void* pixels, uint32_t width, uint32_t height)
+	{
+		if (!texture || !pixels || width == 0 || height == 0) { return; }
+		texture->Width = width;
+		texture->Height = height;
+
+		SDL_GPUTextureCreateInfo texInfo = {};
+		texInfo.type = SDL_GPU_TEXTURETYPE_2D;
+		texInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+		texInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+		texInfo.width = width;
+		texInfo.height = height;
+		texInfo.layer_count_or_depth = 1;
+		texInfo.num_levels = 1;
+
+		texture->GPUTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &texInfo);
+
+		SDL_GPUSamplerCreateInfo samplerInfo = {};
+		samplerInfo.mag_filter = SDL_GPU_FILTER_LINEAR;
+		samplerInfo.min_filter = SDL_GPU_FILTER_LINEAR;
+		samplerInfo.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+		samplerInfo.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+		samplerInfo.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+
+		texture->GPUSampler = SDL_CreateGPUSampler(s_GraphicsContext->GetDevice(), &samplerInfo);
+
+		// transfer buffer
+		SDL_GPUTransferBufferCreateInfo transInfo = {};
+		transInfo.size = width * height * 4;
+		transInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+		
+		SDL_GPUTransferBuffer* transBuf = SDL_CreateGPUTransferBuffer(s_GraphicsContext->GetDevice(), &transInfo);
+		
+		void* mapPtr = SDL_MapGPUTransferBuffer(s_GraphicsContext->GetDevice(), transBuf, false);
+		std::memcpy(mapPtr, pixels, width * height * 4);
+		SDL_UnmapGPUTransferBuffer(s_GraphicsContext->GetDevice(), transBuf);
+
+		SDL_GPUTextureTransferInfo transferInfo = {};
+		transferInfo.transfer_buffer = transBuf;
+		transferInfo.offset = 0;
+		
+		SDL_GPUTextureRegion texRegion = {};
+		texRegion.texture = texture->GPUTexture;
+		texRegion.w = width;
+		texRegion.h = height;
+		texRegion.d = 1;
+
+		SDL_GPUCommandBuffer* commandBuffer = SDL_AcquireGPUCommandBuffer(s_GraphicsContext->GetDevice());
+		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(commandBuffer);
+		SDL_UploadToGPUTexture(copyPass, &transferInfo, &texRegion, false);
+		SDL_EndGPUCopyPass(copyPass);
+		SDL_SubmitGPUCommandBuffer(commandBuffer);
+
+		SDL_ReleaseGPUTransferBuffer(s_GraphicsContext->GetDevice(), transBuf);
+	}
+
 	void Renderer3D::ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh)
 	{
 		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), mesh->GPUBuffer);
@@ -317,9 +404,9 @@ namespace LE {
 	}
 
 	void Renderer3D::SubmitLights(const std::vector<GPULight>& lights) {
-		FragmentLightData fragUBO = {};
+		SceneData fragUBO = {};
 		fragUBO.ambientLight = glm::vec4(AmbientLight, 1.0f);
-		fragUBO.lightAlgorithm = LightAlgorithms::Phong;
+		fragUBO.cameraPos = { MainCamera->GetPos(), 0.0f };
 
 		int count = std::min(static_cast<int>(lights.size()), MAX_LIGHTS);
 		fragUBO.numLights = count;
@@ -327,7 +414,7 @@ namespace LE {
 			fragUBO.lights[i] = lights[i];
 		}
 
-		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUBO, sizeof(FragmentLightData));
+		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUBO, sizeof(SceneData));
 	}
 
 	// é
@@ -379,16 +466,11 @@ namespace LE {
 		vertUbo.viewProjMatrix = MainCamera->GetViewProjectionMatrix();
 
 		// dados de material
-		FragmentUniformData fragUbo = {};
-		if (mat.AffectedByLights) {
-			fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
-			fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
-		}
-		else {
-			fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
-			// TODO: Arrumar essa gambiarra   | de multiplicar por 5 a cor pra ficar "sem luz" kkkkk
-			fragUbo.materialProps = glm::vec4(5.0f, 0.0f, 0.0f, 1.0f);
-		}
+		MaterialData fragUbo = {};
+		fragUbo.affectedByLights = mat.AffectedByLights ? 1 : 0;
+		fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
+		fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
+
 		//fragUbo.ambientLight = glm::vec4(AmbientLight, 1.0f);
 		//fragUbo.lightAlgorithm = static_cast<int>(Renderer3D::LightAlgorithm);
 
@@ -415,7 +497,7 @@ namespace LE {
 		// binda os valores em vertex shader e fragment shader
 		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &vertUbo, sizeof(VertexUniformData));
 		//SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 1, &fragUbo, sizeof(FragmentUniformData));
-		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &fragUbo, sizeof(FragmentUniformData));
+		SDL_PushGPUFragmentUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &fragUbo, sizeof(MaterialData));
 
 		// faz o Bind do vertex buffer da mesh e desenha
 		SDL_GPUBufferBinding binding = {};
@@ -423,6 +505,12 @@ namespace LE {
 		binding.offset = 0;
 		// faz o bind né:	    (renderPass,slot, binding , qtd);
 		SDL_BindGPUVertexBuffers(s_RenderPass, 0, &binding, 1);
+
+		/// texuraaaaa
+		auto& tex = (mesh->Texture && mesh->Texture->GPUTexture) ? mesh->Texture : s_WhiteTexture;
+		SDL_GPUTextureSamplerBinding texBinding = { tex->GPUTexture, tex->GPUSampler };
+		SDL_BindGPUFragmentSamplers(s_RenderPass, 0, &texBinding, 1);
+
 		// aqui manda o comando pra desenhar
 		// tem que informar a quantia de vértices, quantas instâncias desenhar, o primeiro vértice (provavelmente nunca vai ser != 0) e a primeira instância
 		// Talvez se quiser fazer um objeto q é único mas por algm motivo se repete dezenas de vezes? (partículas???)

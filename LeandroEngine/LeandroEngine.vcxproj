@@ -201,6 +201,7 @@
   <ItemGroup>
     <ClInclude Include="src\Assets\AssetManager.h" />
     <ClInclude Include="src\Assets\MeshAsset.h" />
+    <ClInclude Include="src\Assets\TextureAsset.h" />
     <ClInclude Include="src\Audio\AudioEngine.h" />
     <ClInclude Include="src\Core\Application.h" />
     <ClInclude Include="src\Core\ImGuiLayer.h" />

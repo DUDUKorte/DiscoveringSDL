@@ -25,5 +25,6 @@ namespace LE {
 	
 	private:
 		static std::vector<std::shared_ptr<MeshAsset>> m_MeshAssetCache;
+		static std::vector<std::shared_ptr<TextureAsset>> m_TextureAssetCache;
 	};
 }

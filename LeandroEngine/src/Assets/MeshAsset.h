@@ -2,6 +2,8 @@
 #include <SDL3/SDL.h>
 #include <Core/LeandroMath.h>
 #include <string>
+#include <memory>
+#include "TextureAsset.h"
 
 namespace LE {
 	class MeshAsset {
@@ -11,5 +13,6 @@ namespace LE {
 		std::string FilePath;
 		glm::vec3 LocalMin;
 		glm::vec3 LocalMax;
+		std::shared_ptr<TextureAsset> Texture = nullptr;
 	};
 }

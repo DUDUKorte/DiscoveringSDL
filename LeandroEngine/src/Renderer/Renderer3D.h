@@ -5,6 +5,7 @@
 
 #include "GraphicsContext.h"
 #include "Assets/MeshAsset.h"
+#include "Assets/TextureAsset.h"
 #include "Scene/Components.h"
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
@@ -22,6 +23,7 @@ namespace LE {
 	struct GPUVertex {
 		glm::vec3 position;
 		glm::vec3 normal;
+		glm::vec2 uv;
 	};
 
 	struct GPULight {
@@ -37,18 +39,22 @@ namespace LE {
 	};
 
 	// Uniform do Fragment Shader (Material + Luzes)
-	struct FragmentUniformData {
+	struct MaterialData {
 		glm::vec4 baseColor;
 		glm::vec4 materialProps; // x = ambient, y = diffuse, z = specular, w = n
-		int perspective;
+		int affectedByLights;
+		int pad0 = 0;
+		int pad1 = 0;
+		int pad2 = 0;
 	};
 
-	struct FragmentLightData {
+	struct SceneData {
 		glm::vec4 ambientLight;
-		int lightAlgorithm;
+		glm::vec4 cameraPos;
 		int numLights;
 		int pad0 = 0;
 		int pad1 = 0;
+		int pad2 = 0;
 		GPULight lights[MAX_LIGHTS];
 	};
 
@@ -75,6 +81,7 @@ namespace LE {
 		static void EndScene();
 		
 		static void UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices);
+		static void UploadTextureToGPU(std::shared_ptr<TextureAsset> texture, const void* pixels, uint32_t width, uint32_t height);
 		static void ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh);
 
 		static Camera* MainCamera;
@@ -82,6 +89,7 @@ namespace LE {
 		static LightAlgorithms LightAlgorithm;
 
 		static SDL_GPUTexture* DepthTexture;
+		static std::shared_ptr<TextureAsset> s_WhiteTexture;
 		static bool UsePerspective;
 		static bool WireframeMode;
 

@@ -394,9 +394,9 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 
 	for (const glm::ivec3& tri : triangles)
 	{
-		gpuVertices.push_back({ localVertex[tri.x], vertexNormals[tri.x] });
-		gpuVertices.push_back({ localVertex[tri.y], vertexNormals[tri.y] });
-		gpuVertices.push_back({ localVertex[tri.z], vertexNormals[tri.z] });
+		gpuVertices.push_back({ localVertex[tri.x], vertexNormals[tri.x], { 0.0f, 0.0f } });
+		gpuVertices.push_back({ localVertex[tri.y], vertexNormals[tri.y], { 0.0f, 0.0f } });
+		gpuVertices.push_back({ localVertex[tri.z], vertexNormals[tri.z], { 0.0f, 0.0f } });
 	}
 
 	// aqui daí a mesh sai com o GPUBuffer e o vertex count setados e prontos!
@@ -470,7 +470,7 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 				else if (currentAttr == "NORMAL") {
 					normAccessorIdx = attr.value;
 				}
-				else if (currentAttr == "TEXTCOORD_0") {
+				else if (currentAttr == "TEXCOORD_0") {
 					uvAccessorIdx = attr.value;
 				}
 			}
@@ -486,7 +486,7 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 				
 				glm::vec3 norm(0.0f, 1.0f, 0.0f);
 				if (normAccessor.basePtr) {
-					std::memcpy(&norm, normAccessor.basePtr + (size_t)vIdx * posAccessor.stride, sizeof(glm::vec3));
+					std::memcpy(&norm, normAccessor.basePtr + (size_t)vIdx * normAccessor.stride, sizeof(glm::vec3));
 				}
 
 				// TODO usar UV para texturas aqui!!!!
@@ -497,7 +497,7 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 
 				minV = glm::min(minV, pos);
 				maxV = glm::max(maxV, pos);
-				gpuVertices.push_back({ pos, norm });
+				gpuVertices.push_back({ pos, norm, uv });
 			};
 
 			if (prim.indices >= 0) {
@@ -538,6 +538,22 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 	}
 	mesh->LocalMin = minV;
 	mesh->LocalMax = maxV;
+
+	// Cria a Texture Asset
+
+	mesh->Texture = std::make_shared<TextureAsset>();
+
+	if (model.images_count > 0) {
+		tg3_image img = model.images[0];
+		tg3_buffer_view bufView = model.buffer_views[img.buffer_view];
+		const uint8_t* rawBytes = model.buffers[bufView.buffer].data.data + bufView.byte_offset;
+		int w;
+		int h;
+		int channels;
+		unsigned char* pixels = stbi_load_from_memory(rawBytes, (int)bufView.byte_length, &w, &h, &channels, 4);
+		LE::Renderer3D::UploadTextureToGPU(mesh->Texture, pixels, w, h);
+		stbi_image_free(pixels);
+	}
 
 	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
 

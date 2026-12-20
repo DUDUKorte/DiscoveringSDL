@@ -197,5 +197,8 @@
     <ClInclude Include="src\Assets\MeshAsset.h">
       <Filter>Arquivos de Cabeçalho</Filter>
     </ClInclude>
+    <ClInclude Include="src\Assets\TextureAsset.h">
+      <Filter>Arquivos de Cabeçalho</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
