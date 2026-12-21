@@ -179,12 +179,13 @@ void ControlPanel::OnImGuiRenderRendererOpt(LE::Camera* camera)
 	}
 
 	ImGui::Checkbox("Wireframe Mode", &LE::Renderer3D::WireframeMode);
-	if (ImGui::Checkbox("Perspective", &LE::Renderer3D::UsePerspective)) {
+	// TODO ARRUMAR O MODO ORTOGRÁFICO DEPOIS
+/*	if (ImGui::Checkbox("Perspective", &LE::Renderer3D::UsePerspective)) {
 		// TODO Camera
 		if (camera) {
  			camera->SetPerspective(LE::Renderer3D::UsePerspective);
  		}
-	}
+	}*/
 
 }
 
@@ -240,10 +241,13 @@ void ControlPanel::OnImGuiRenderGuizmo(LE::Scene* activeScene, LE::Entity& selec
 
 	ImGuizmo::SetOrthographic(!LE::Renderer3D::UsePerspective);
 
-	ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
+	//ImGuizmo::SetDrawlist(ImGui::GetBackgroundDrawList());
 
-	ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-	ImGuizmo::SetRect(mainViewport->Pos.x, mainViewport->Pos.y, mainViewport->Size.x, mainViewport->Size.y);
+	ImVec2 vpMin = ImGui::GetItemRectMin();
+	ImVec2 vpSize = ImGui::GetItemRectSize();
+
+	ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+	ImGuizmo::SetRect(vpMin.x, vpMin.y, vpSize.x, vpSize.y);
 
 	// DESGAMBIARRADO: aogra pega matrizes do alvy ray em vez de calcular tudo sempre 
 	const glm::mat4& viewMatrix = camera->GetViewMatrix();

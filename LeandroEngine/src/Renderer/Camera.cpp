@@ -3,10 +3,9 @@
 #include <Core/Application.h>
 
 namespace LE {
-	Camera::Camera(float nearP, float farP, float FOV, bool perspective) : 
-		m_Near(nearP), m_Far(farP), m_FOV(FOV), m_Perspective(perspective), m_ViewMatrix(1.0f)
+	Camera::Camera(float nearP, float farP, float FOV, bool perspective, glm::vec2 viewportSize) :
+		m_Near(nearP), m_Far(farP), m_FOV(FOV), m_Perspective(perspective), m_ViewportSize(viewportSize) , m_ViewMatrix(1.0f)
 	{
-		m_Window = &LE::LeandroApplication::Get().GetWindow().GetWindowProperties();
 		RecalculateViewMatrix();
 		RecalculateProjectionMatrix();
 	}
@@ -22,15 +21,16 @@ namespace LE {
 		m_ViewProjectionMatrix = m_ProjectionMatrix * m_ViewMatrix;
 	}
 
-	void Camera::OnResize() {
-		if (m_Window->Width <= 0 || m_Window->Height <= 0) return;
+	void Camera::OnResize(glm::vec2 viewportSize) {
+		if (viewportSize.x <= 0 || viewportSize.y <= 0) return;
+		m_ViewportSize = viewportSize;
 		RecalculateProjectionMatrix();
 		RecalculateViewMatrix();
 	}
 
 	void Camera::RecalculateProjectionMatrix() {
 		if (m_Perspective) {
-			m_ProjectionMatrix = glm::mat4(glm::perspectiveRH_ZO(glm::radians(m_FOV), (float)m_Window->Width / m_Window->Height, m_Near, m_Far));
+			m_ProjectionMatrix = glm::mat4(glm::perspectiveRH_ZO(glm::radians(m_FOV), m_ViewportSize.x / m_ViewportSize.y, m_Near, m_Far));
 		}
 		else {
 			m_ProjectionMatrix = glm::orthoRH_ZO(-8.0f * m_OrthoSize, 8.0f * m_OrthoSize, -4.5f * m_OrthoSize, 4.5f * m_OrthoSize, -m_Far, m_Far);
@@ -44,16 +44,16 @@ namespace LE {
 		if ((clip.w <= 0.0001f || clip.z < 0.0f) || (clip.z > clip.w)) { return false; }
 		glm::vec3 ndc = glm::vec3(clip) / clip.w;
 
-		outScreenPos.x = (ndc.x * 0.5f + 0.5f) * (float)m_Window->Width;
-		outScreenPos.y = (1.0f - (ndc.y * 0.5f + 0.5f)) * (float)m_Window->Height;
+		outScreenPos.x = (ndc.x * 0.5f + 0.5f) * m_ViewportSize.x;
+		outScreenPos.y = (1.0f - (ndc.y * 0.5f + 0.5f)) * m_ViewportSize.y;
 		outScreenPos.z = ndc.z;
 
 		return true;
 	}
 
 	void Camera::SRT_SRU(float screenX, float screenY, glm::vec3& outOrigin, glm::vec3& outDirection) const {
-		float ndcX = (2.0f * screenX / (float)m_Window->Width) - 1.0f;
-		float ndcY = 1.0f - (2.0f * screenY / (float)m_Window->Height);
+		float ndcX = (2.0f * screenX / m_ViewportSize.x) - 1.0f;
+		float ndcY = 1.0f - (2.0f * screenY / m_ViewportSize.y);
 
 		glm::mat4 invViewProj = glm::inverse(m_ViewProjectionMatrix);
 

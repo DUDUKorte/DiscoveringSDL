@@ -6,7 +6,7 @@ namespace LE {
 
 	class Camera {
 	public:
-		Camera(float nearP, float farP, float FOV, bool perspective);
+		Camera(float nearP, float farP, float FOV, bool perspective, glm::vec2 viewportSize = { 1280.0f, 720.0f });
 		~Camera() = default;
 
 		const glm::vec3& GetPos() const { return m_CameraPos; }
@@ -26,12 +26,11 @@ namespace LE {
 		void SetPerspective(bool perspective) { m_Perspective = perspective; RecalculateProjectionMatrix(); }
 		void SetOrthoSize(float size) { m_OrthoSize = glm::max(0.1f, size); RecalculateProjectionMatrix(); }
 		void SetFOV(float fov) { m_FOV = fov; RecalculateProjectionMatrix(); }
-		void OnResize();
+		void OnResize(glm::vec2 viewportSize);
 
 		const glm::mat4& GetViewMatrix() const { return m_ViewMatrix; }
 		const glm::mat4& GetProjectionMatrix() const { return m_ProjectionMatrix; }
 		const glm::mat4& GetViewProjectionMatrix() const { return m_ViewProjectionMatrix; }
-		const glm::mat4& GetMappingMatrix() const { return m_MappingMatrix; }
 
 		bool SRU_SRT(const glm::vec3& worldPos, glm::vec3& outScreenPos) const;
 		void SRT_SRU(float screenX, float screenY, glm::vec3& outOrigin, glm::vec3& outDirection) const;
@@ -44,30 +43,21 @@ namespace LE {
 		glm::vec3 m_V = { 0.0f, -1.0f, 0.0f };
 		glm::vec3 m_U = { 1.0f, 0.0f, 0.0f };
 
-		// mudar se ficar ruim,
-		float m_dp = 40.0f;
 		float m_Near;
 		float m_Far;
-
-		float m_Su, m_Sv;
 		float m_FOV;
-		float m_Umax, m_Vmax;
 		bool m_Perspective = true;
-
 		float m_OrthoSize = 5.0f;
 
-		LE::WindowProperties* m_Window = nullptr;
-
+		glm::vec2 m_ViewportSize = { 0.0f, 0.0f }; // x = width ; y = height
 
 		// MATRIZES ALVY E OS ESQUILOS
 		glm::mat4 m_ViewMatrix = glm::mat4(1.0f);
 		glm::mat4 m_ProjectionMatrix = glm::mat4(1.0f);
 		glm::mat4 m_ViewProjectionMatrix = glm::mat4(1.0f);
-		glm::mat4 m_MappingMatrix = glm::mat4(1.0f);
 
 		void RecalculateViewMatrix();
 		void RecalculateProjectionMatrix();
-		void RecalculateMappingMatrix();
 	};
 
 }

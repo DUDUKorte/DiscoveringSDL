@@ -72,8 +72,9 @@ namespace LE {
 		for (Layer* layer : m_LayerStack) {
 			layer->OnImGuiRender();
 		}
-		m_ImGuiLayer->End();
 
+		m_ImGuiLayer->End();
+		
 		// Window Update
 		m_GraphicsContext->EndFrame();
 	}

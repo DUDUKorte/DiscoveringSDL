@@ -88,7 +88,7 @@ namespace LE {
 		ImGui_ImplSDLGPU3_PrepareDrawData(ImGui::GetDrawData(), context.GetCommandBuffer());
 		SDL_GPUColorTargetInfo colorTargInfo = {};
 		colorTargInfo.texture = context.GetSwapchainTexture();
-		colorTargInfo.load_op = SDL_GPU_LOADOP_LOAD; // deixa esse como LAOD, se colcoar CLEAR ele vai apagar o fundo pra desenhar o ImGui
+		colorTargInfo.load_op = SDL_GPU_LOADOP_CLEAR; // deixa esse como LAOD, se colcoar CLEAR ele vai apagar o fundo pra desenhar o ImGui
 		colorTargInfo.store_op = SDL_GPU_STOREOP_STORE;
 
 		// renderiza o imgui por cima de tudo
@@ -198,7 +198,7 @@ namespace LE {
 		// Ajuste para Multi-Viewports (mantém cantos retos quando a janela sai do app)
 		if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
 			style.WindowRounding = 0.0f;
-			style.Colors[ImGuiCol_WindowBg].w = 0.6f;
+			style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 		}
 
 		// Aplica o DPI scale por cima dos tamanhos configurados

@@ -10,7 +10,7 @@
 #include <memory>
 
 namespace LE {
-	SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
+	//SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
 	std::shared_ptr<TextureAsset> Renderer3D::s_WhiteTexture = nullptr;
 
 	glm::vec3 Renderer3D::AmbientLight = { 0.2f, 0.2f, 0.2f };
@@ -23,7 +23,7 @@ namespace LE {
 	SDL_GPUShader* Renderer3D::m_FragmentShaderWireframe = nullptr;
 
 	bool Renderer3D::WireframeMode = false;
-	bool Renderer3D::UsePerspective = false;
+	bool Renderer3D::UsePerspective = true;
 	SDL_GPUGraphicsPipeline* Renderer3D::DefaultPipeline = nullptr;
 	SDL_GPUGraphicsPipeline* Renderer3D::WireframePipeline = nullptr;
 
@@ -179,7 +179,8 @@ namespace LE {
 		// esse zbuffer varia de 0.0 até 1.0 (1.0 é mais longe)
 		// usa o znear e zfar como base pra manter no range 0-1
 		// (é literalmente só uma textura, mas agnt manda a gpu usar como o zbuffer e td só funciona)
-		SDL_GPUTextureCreateInfo depthInfo = {};
+
+		/*		SDL_GPUTextureCreateInfo depthInfo = {};
 		depthInfo.type = SDL_GPU_TEXTURETYPE_2D; // pq a tela é 2D, lógico
 		depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth(); // tem q ser do tamanho da tela
 		depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight(); // se n, n funciona né fi
@@ -187,7 +188,8 @@ namespace LE {
 		depthInfo.num_levels = 1;
 		depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT; // aparentemente esse é o tipo de valor padrão q a gpu usa pro zbuffer (float de 32 bits)
 		depthInfo.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET; // aqui agnt fala q é pra usar a textura como zbuffer (depth stencil é tipo pincel de profundidade aka zbuffer)
-		DepthTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &depthInfo);
+		DepthTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &depthInfo);*/
+		
 		// vale lembrar q toda vez q a tela muda de tamanho tem q recriar o zbuffer com o novo tamanho e mandar ele pra ser usado pela gpu
 
 		// SHader compilation
@@ -241,7 +243,8 @@ namespace LE {
 
 		// Target de Cor e Depth Stencil
 		SDL_GPUColorTargetDescription colorTargetDesc = {};
-		colorTargetDesc.format = SDL_GetGPUSwapchainTextureFormat(s_GraphicsContext->GetDevice(), (SDL_Window*)s_GraphicsContext->GetWindow()->GetBackendWindow());
+		//colorTargetDesc.format = SDL_GetGPUSwapchainTextureFormat(s_GraphicsContext->GetDevice(), (SDL_Window*)s_GraphicsContext->GetWindow()->GetBackendWindow());
+		colorTargetDesc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 
 		// Aqui começa a criar o pipeline pra GPU usar
 		//Me veio um pensamento agora: pra desenhar o outline agnt faz OUTRA pipeline? ou tenta modificar essa? pode isso?
@@ -287,7 +290,7 @@ namespace LE {
 
 	void Renderer3D::Shutdown()
 	{
-		SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
+		//SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
 		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), WireframePipeline);
 		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), DefaultPipeline);
 		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderFill);
@@ -536,32 +539,39 @@ namespace LE {
 		//}
 	}
 
-	void Renderer3D::BeginScene(Camera* camera, const glm::vec3& clearColor)
+	void Renderer3D::BeginScene(Camera* camera, const glm::vec3& clearColor, LE::FrameBuffer* target)
 	{
 		MainCamera = camera;
+		if (!target) { return; }
+
 		// limpa a tela com bgColor
 		SDL_GPUColorTargetInfo colorTarget = {};
-		colorTarget.texture = s_GraphicsContext->GetSwapchainTexture();
+		colorTarget.texture = target->GetColorAttachment(0);
 		colorTarget.clear_color = { clearColor.x, clearColor.y, clearColor.z, 1.0f };
 		colorTarget.load_op = SDL_GPU_LOADOP_CLEAR;
 		colorTarget.store_op = SDL_GPU_STOREOP_STORE;
 
 		// limpa o zbuffer
 		SDL_GPUDepthStencilTargetInfo depthTarget = {};
-		depthTarget.texture = Renderer3D::DepthTexture;
+		depthTarget.texture = target->GetDepthAttachment();
 		depthTarget.clear_depth = 1.0f;
 		depthTarget.load_op = SDL_GPU_LOADOP_CLEAR;
-		depthTarget.store_op = SDL_GPU_STOREOP_DONT_CARE;
+		depthTarget.store_op = SDL_GPU_STOREOP_STORE;
+		depthTarget.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+		depthTarget.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
 
 		// abre o renderPass, vincula o pipelline e aí desenha oq quiser (no caso, as meshes)
-		s_RenderPass = SDL_BeginGPURenderPass(s_GraphicsContext->GetCommandBuffer(), &colorTarget, 1, &depthTarget);
+		s_RenderPass = SDL_BeginGPURenderPass(s_GraphicsContext->GetCommandBuffer(), &colorTarget, 1, target->GetDepthAttachment() ? &depthTarget : nullptr);
 		SDL_BindGPUGraphicsPipeline(s_RenderPass, Renderer3D::DefaultPipeline);
 	}
 
 	void Renderer3D::EndScene()
 	{
 		// SEMPRE Fechar o render pass 3D aqui
-		SDL_EndGPURenderPass(s_RenderPass);
+		if (s_RenderPass) {
+			SDL_EndGPURenderPass(s_RenderPass);
+			s_RenderPass = nullptr;
+		}
 	}
 
 	// Atualiza/Redimensiona o vetor de intersecoes (Software)
@@ -577,21 +587,21 @@ namespace LE {
 		// deixa atualizar tudo logo de uma vez q n faz mal p ngm... (menos p consumo de ram adlskfhjhksjdfhlakjs)
 
 		// AAAAAAAAAAAA!!!!! AAA!! JESUS
-		if (MainCamera) MainCamera->OnResize();
+		//if (MainCamera) MainCamera->OnResize();
 
 		// OBLITERA O ZBUFFER DA FACE DA TERRA kjahshdkjasdghfjkswdrhfajklshlfgkashjklfhs djklfhasdlk
-		SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
+		//SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
 
 		// Recria o zbuffer se n fica tudo preto e fudeu o renderer
 		// n vou re-comentar tudo q é isso aqui -> olha lá no Renderer3D::Init()
-		SDL_GPUTextureCreateInfo depthInfo = {};
-		depthInfo.type = SDL_GPU_TEXTURETYPE_2D;
-		depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth();
-		depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight();
-		depthInfo.layer_count_or_depth = 1;
-		depthInfo.num_levels = 1;
-		depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-		depthInfo.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-		DepthTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &depthInfo);
+		//SDL_GPUTextureCreateInfo depthInfo = {};
+		//depthInfo.type = SDL_GPU_TEXTURETYPE_2D;
+		//depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth();
+		//depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight();
+		//depthInfo.layer_count_or_depth = 1;
+		//depthInfo.num_levels = 1;
+		//depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+		//depthInfo.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+		//DepthTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &depthInfo);
 	}
 }

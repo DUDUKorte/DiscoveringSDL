@@ -9,8 +9,18 @@
 class EditorLayer : public LE::Layer {
 public:
 	EditorLayer() : Layer("MainLayer") {
+		//criar o frame buffer da viewport
+		LE::FrameBufferSpecification frameBufSpec = {};
+		frameBufSpec.width = LE::LeandroApplication::Get().GetWindow().GetWidth();
+		frameBufSpec.height = LE::LeandroApplication::Get().GetWindow().GetHeight();
+		frameBufSpec.ColorFormats = { SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM };
+		frameBufSpec.DepthFormat = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+		m_ViewportFB = new LE::FrameBuffer(frameBufSpec);
+		m_ViewportSize.x = m_ViewportFB->GetWidth();
+		m_ViewportSize.y = m_ViewportFB->GetHeight();
+
 		// O INIT AQUI
-		m_Camera = new LE::Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective);
+		m_Camera = new LE::Camera(0.1f, 100000.0f, 60.0f, LE::Renderer3D::UsePerspective, m_ViewportSize);
 		m_BgColor = { 0.42f, 1.0f, 0.98f };
 		m_ActiveScene = std::make_unique<LE::Scene>();
 
@@ -38,8 +48,15 @@ public:
 			m_Camera->SetPos(m_Camera->GetPos() + moveDir * m_CameraSpeed * ts);
 		}
 
+		// atualiza o tamanho do frame buffer se necessario
+		glm::vec2 viewportSize = { m_ViewportFB->GetWidth(), m_ViewportFB->GetHeight() };
+		if (viewportSize != m_ViewportSize) {
+			m_ViewportFB->Resize(m_ViewportSize.x, m_ViewportSize.y);
+			m_Camera->OnResize(m_ViewportSize);
+		}
+
 		// Renderer3D:
-		LE::Renderer3D::BeginScene(m_Camera, m_BgColor);
+		LE::Renderer3D::BeginScene(m_Camera, m_BgColor, m_ViewportFB);
 		
 		if (m_GameStarted) {
 			m_ActiveScene->OnUpdateRuntime(ts);
@@ -54,7 +71,67 @@ public:
 	virtual void OnImGuiRender() override {
 		// ALWAYS FIRST!!!!!
 		ImGuiIO& io = ImGui::GetIO(); (void)io;
-		ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+		//ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+
+		static bool dockspaceOpen = true;
+		static bool opt_fullscreen_persistent = true;
+		bool opt_fullscreen = opt_fullscreen_persistent;
+		static ImGuiDockNodeFlags dockspace_flags = ImGuiDockNodeFlags_None;
+
+		ImGuiWindowFlags window_flags = ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking;
+		if (opt_fullscreen) {
+			ImGuiViewport* viewport = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(viewport->Pos);
+			ImGui::SetNextWindowSize(viewport->Size);
+			ImGui::SetNextWindowViewport(viewport->ID);
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+			window_flags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+			window_flags |= ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
+		}
+
+		if (dockspace_flags & ImGuiDockNodeFlags_PassthruCentralNode) {
+			window_flags |= ImGuiWindowFlags_NoBackground;
+		}
+
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+		ImGui::Begin("Dockspace Demo", &dockspaceOpen, window_flags);
+		ImGui::PopStyleVar();
+
+		if (opt_fullscreen) {
+			ImGui::PopStyleVar(2);
+		}
+
+		if (io.ConfigFlags & ImGuiConfigFlags_DockingEnable) {
+			ImGuiID dockspace_id = ImGui::GetID("MyDockSpace");
+			ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), dockspace_flags);
+		}
+
+		if (ImGui::BeginMenuBar()) {
+			if (ImGui::BeginMenu("File")) {
+				if (ImGui::MenuItem("Exit")) { /*LE::LeandroApplication::Get().Close();*/ }
+				ImGui::EndMenu();
+			}
+			ImGui::EndMenuBar();
+		}
+		
+
+		ImGui::Begin("Viewport");
+		
+		ImVec2 avail = ImGui::GetContentRegionAvail();
+		m_ViewportSize = { avail.x, avail.y };
+		ImGui::Image((ImTextureID)m_ViewportFB->GetColorAttachment(0), avail);
+
+		/// DRAW GuIZMO
+		if (m_Camera && !m_GameStarted && m_SelectedEntity && !m_RMBPressed) {
+			m_ControlPanel.OnImGuiRenderGuizmo(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode);
+		}
+
+		m_ViewportBoundsMin = { ImGui::GetItemRectMin().x, ImGui::GetItemRectMin().y };
+		m_ViewportFocused = ImGui::IsWindowFocused();
+		m_ViewportHovered = ImGui::IsWindowHovered();
+
+		ImGui::End();
 
 		// aqui seria tudo do imgui (o render e tal)
 		ImGui::Begin("Debug");
@@ -78,11 +155,6 @@ public:
 		if (!m_GameStarted) {
 			LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
 		}
-		
-		/// DRAW GuIZMO
-		if (m_Camera && !m_GameStarted && m_SelectedEntity && !m_RMBPressed) {
-			m_ControlPanel.OnImGuiRenderGuizmo(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode);
-		}
 
 		/// Desenhos in-Game
 		if (m_GameStarted) {
@@ -91,6 +163,8 @@ public:
 				LE::ScriptEngine::OnUI({ entityID, m_ActiveScene.get() });
 			}
 		}
+
+		ImGui::End();
 	}
 
 	void OnEvent(SDL_Event* event) override {
@@ -99,7 +173,6 @@ public:
 		ImGui_ImplSDL3_ProcessEvent(event);
 
 		// resto dos eventos
-
 
 		// INPUT DO JOGO, TUDO ABAIXO É IGNORADO
 		if (m_GameStarted) {
@@ -119,7 +192,7 @@ public:
 		// TODO: STATE MACHINE PRA DIFERENTES ESQUEMAS DE COMANDOS NO EDITOR
 		/// TECLAS
 		if (event->type == SDL_EVENT_KEY_DOWN) {
-			if (ImGuizmo::IsUsing() || m_InspectorPanel.GetIsFocused()) { return; }
+			if (ImGuizmo::IsUsing() || ImGui::GetIO().WantTextInput) { return; }
 			switch (event->key.key) {
 			case SDLK_BACKSPACE:
 				OnDeleteSelectedEntt();
@@ -150,17 +223,18 @@ public:
 
 		// MOUSE
 		// esse é obrigatório antes de todos os eventos de mouse
-		if (ImGui::GetIO().WantCaptureMouse /*|| ImGuizmo::IsOver() || ImGuizmo::IsUsing()*/) { return; }
+		if (ImGui::GetIO().WantCaptureMouse && !m_ViewportHovered) { return; }
 		if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { // BUTTON DOWN
 			if (event->button.button == SDL_BUTTON_RIGHT) { // RMB
 				OnRightMouseButtonPressed();
 			}else if (event->button.button == SDL_BUTTON_LEFT) { // LMB
+				if (ImGuizmo::IsUsing() || ImGuizmo::IsOver()) { return; }
 				SDL_MouseButtonEvent e = event->button;
 				glm::vec3 rayOrigin(0.0f);
 				glm::vec3 rayDirection(0.0f, 0.0f, 1.0f);
 
 				if (m_Camera) {
-					m_Camera->SRT_SRU(static_cast<float>(e.x), static_cast<float>(e.y), rayOrigin, rayDirection);
+					m_Camera->SRT_SRU(static_cast<float>(e.x) - m_ViewportBoundsMin.x, static_cast<float>(e.y) - m_ViewportBoundsMin.y, rayOrigin, rayDirection);
 				}
 
 				LE::RaycastHit hit = LE::PhysicsEngine::Raycast(m_ActiveScene.get(), rayOrigin, rayDirection, 100000.0f, entt::null, false, true);
@@ -280,6 +354,13 @@ private:
 	LE::Entity m_SelectedEntity;
 	glm::vec3 m_BgColor = { 0.2f, 0.2f, 0.2f };
 	bool m_GameStarted = false;
+
+	// VIEWPORT
+	LE::FrameBuffer* m_ViewportFB = nullptr;
+	glm::vec2 m_ViewportSize = {}; // x = width ; y = height
+	bool m_ViewportFocused = false;
+	bool m_ViewportHovered = false;
+	glm::vec2 m_ViewportBoundsMin = { 0.0f, 0.0f };
 
 	// imgui panels
 	ControlPanel m_ControlPanel;

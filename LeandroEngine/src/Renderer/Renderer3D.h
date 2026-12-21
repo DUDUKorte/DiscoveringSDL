@@ -7,6 +7,7 @@
 #include "Assets/MeshAsset.h"
 #include "Assets/TextureAsset.h"
 #include "Scene/Components.h"
+#include "FrameBuffer.h"
 
 // Lembra de trocar esse valor no **fragment** >>>E<<< **vertex** shader tbm se n vai crashar
 #define MAX_LIGHTS 16
@@ -77,7 +78,7 @@ namespace LE {
 	
 
 		// Ciclo de desenho 3D dentro de um frame
-		static void BeginScene(Camera* camera, const glm::vec3& clearColor);
+		static void BeginScene(Camera* camera, const glm::vec3& clearColor, LE::FrameBuffer* target);
 		static void EndScene();
 		
 		static void UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices);
@@ -88,7 +89,7 @@ namespace LE {
 		static glm::vec3 AmbientLight;
 		static LightAlgorithms LightAlgorithm;
 
-		static SDL_GPUTexture* DepthTexture;
+		//static SDL_GPUTexture* DepthTexture;
 		static std::shared_ptr<TextureAsset> s_WhiteTexture;
 		static bool UsePerspective;
 		static bool WireframeMode;
