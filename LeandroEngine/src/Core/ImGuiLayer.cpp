@@ -105,103 +105,142 @@ namespace LE {
     }
 
 
-	void ImGuiLayer::SetupCustomEditorStyle(float main_scale) {
+	void ImGuiLayer::SetupCustomEditorStyle(float main_scale)
+	{
 		ImGuiStyle& style = ImGui::GetStyle();
 		ImGuiIO& io = ImGui::GetIO();
 
-		// 1. Paddings e Espaçamentos (10 e 5)
-		style.WindowPadding = ImVec2(10.0f, 10.0f);
-		style.FramePadding = ImVec2(10.0f, 5.0f);
-		style.ItemSpacing = ImVec2(10.0f, 5.0f);
-		style.ItemInnerSpacing = ImVec2(5.0f, 5.0f);
-		style.IndentSpacing = 10.0f;
-		style.GrabMinSize = 14.0f;
+		// -------------------------------------------------------------------------
+		// 1. Espaçamentos e Proporções (mais respiro, visual limpo de editor)
+		// -------------------------------------------------------------------------
+		style.WindowPadding = ImVec2(8.0f, 8.0f);
+		style.FramePadding = ImVec2(7.0f, 4.0f);
+		style.CellPadding = ImVec2(4.0f, 3.0f);
+		style.ItemSpacing = ImVec2(8.0f, 5.0f);
+		style.ItemInnerSpacing = ImVec2(5.0f, 4.0f);
+		style.IndentSpacing = 12.0f;
 		style.ScrollbarSize = 10.0f;
+		style.ScrollbarPadding = 3.0f;
+		style.GrabMinSize = 10.0f;
 
-		// 2. Bordas e Arredondamentos (4 e 2)
-		style.WindowBorderSize = 0.0f;
-		style.ChildBorderSize = 2.0f;
-		style.PopupBorderSize = 0.0f;
-		style.FrameBorderSize = 1.0f;
+		// -------------------------------------------------------------------------
+		// 2. Bordas e Arredondamentos sutis
+		// -------------------------------------------------------------------------
+		style.WindowBorderSize = 1.0f;
+		style.ChildBorderSize = 1.0f;
+		style.PopupBorderSize = 1.0f;
+		style.FrameBorderSize = 0.0f;
 		style.TabBorderSize = 0.0f;
+		style.TabBarBorderSize = 1.0f;
+		style.TabBarOverlineSize = 2.0f;
 
-		style.WindowRounding = 5.0f;
-		style.ChildRounding = 4.0f;
-		style.FrameRounding = 2.0f;
-		style.PopupRounding = 2.0f;
-		style.ScrollbarRounding = 2.0f;
+		style.WindowRounding = 0.0f;
+		style.ChildRounding = 3.0f;
+		style.FrameRounding = 3.0f;
+		style.PopupRounding = 4.0f;
+		style.ScrollbarRounding = 4.0f;
 		style.GrabRounding = 2.0f;
-		style.TabRounding = 2.0f;
+		style.TabRounding = 3.0f;
 
-		style.ScrollbarSize = 10.0f;
-		style.ScrollbarPadding = 4.0f;
-
-		style.TabBarBorderSize = 0.0f;
-		style.TabBarOverlineSize = 0.0f;
-
-		style.WindowTitleAlign = ImVec2(0.5f, 0.5f);
-		style.WindowBorderHoverPadding = 7.0f;
-		style.WindowMenuButtonPosition = ImGuiDir_Right;
+		style.WindowTitleAlign = ImVec2(0.0f, 0.5f);
+		style.WindowBorderHoverPadding = 6.0f;
+		style.WindowMenuButtonPosition = ImGuiDir_None;
 		style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
-		style.SeparatorSize = 5.0f;
-		style.SeparatorTextBorderSize = 5.0f;
-		style.SeparatorTextAlign = ImVec2(0.5f, 0.5f);
-		style.DockingSeparatorSize = 0.0f;
+		style.SeparatorSize = 1.0f;
+		style.SeparatorTextBorderSize = 1.0f;
+		style.SeparatorTextAlign = ImVec2(0.0f, 0.5f);
+		style.SeparatorTextPadding = ImVec2(0.0f, 4.0f);
+		style.DockingSeparatorSize = 2.0f;
 
-		// 3. Paleta de Cores extraída direto da sua print
+		// -------------------------------------------------------------------------
+		// 3. Paleta Grafite Neutra (estilo CryEngine / Hazel)
+		// Troque apenas os 3 vetores "accent" se quiser azul (ex.: 0.22, 0.50, 0.85)
+		// -------------------------------------------------------------------------
+		const ImVec4 accent = ImVec4(0.86f, 0.49f, 0.14f, 1.00f); // Âmbar CryEngine
+		const ImVec4 accentHover = ImVec4(0.95f, 0.57f, 0.20f, 1.00f);
+		const ImVec4 accentActive = ImVec4(0.72f, 0.39f, 0.09f, 1.00f);
+
+		const ImVec4 bgDarkest = ImVec4(0.085f, 0.085f, 0.092f, 1.00f); // Dock / Menu / Barra de abas
+		const ImVec4 bgWindow = ImVec4(0.135f, 0.135f, 0.145f, 1.00f); // Fundo dos painéis
+		const ImVec4 bgChild = ImVec4(0.105f, 0.105f, 0.114f, 1.00f); // Áreas rebaixadas (Outliner)
+		const ImVec4 bgFrame = ImVec4(0.080f, 0.080f, 0.088f, 1.00f); // Inputs / DragFloats
+
 		ImVec4* colors = style.Colors;
 
-		// Fundos principais (Cinza-ardósia escuro: ~34, 42, 45)
-		colors[ImGuiCol_WindowBg] = ImVec4(0.13f, 0.16f, 0.18f, 0.6f);
-		colors[ImGuiCol_ChildBg] = ImVec4(0.13f, 0.16f, 0.18f, 0.7f);
-		colors[ImGuiCol_PopupBg] = ImVec4(0.11f, 0.13f, 0.15f, 0.6f);
+		// Textos
+		colors[ImGuiCol_Text] = ImVec4(0.90f, 0.90f, 0.92f, 1.00f);
+		colors[ImGuiCol_TextDisabled] = ImVec4(0.50f, 0.50f, 0.54f, 1.00f);
+		colors[ImGuiCol_TextSelectedBg] = ImVec4(accent.x, accent.y, accent.z, 0.32f);
 
-		// Bordas e Separadores (~80, 82, 87)
-		colors[ImGuiCol_Border] = ImVec4(0.31f, 0.32f, 0.34f, 0.65f);
+		// Fundos principais (sólidos para visual nítido de estúdio)
+		colors[ImGuiCol_WindowBg] = bgWindow;
+		colors[ImGuiCol_ChildBg] = bgChild;
+		colors[ImGuiCol_PopupBg] = ImVec4(0.110f, 0.110f, 0.120f, 0.98f);
+		colors[ImGuiCol_MenuBarBg] = bgDarkest;
+		colors[ImGuiCol_DockingEmptyBg] = bgDarkest;
+
+		// Bordas e Separadores
+		colors[ImGuiCol_Border] = ImVec4(0.060f, 0.060f, 0.065f, 1.00f);
 		colors[ImGuiCol_BorderShadow] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
-		colors[ImGuiCol_Separator] = ImVec4(0.31f, 0.32f, 0.34f, 0.65f);
-		colors[ImGuiCol_SeparatorHovered] = ImVec4(0.24f, 0.41f, 0.59f, 0.78f);
-		colors[ImGuiCol_SeparatorActive] = ImVec4(0.24f, 0.41f, 0.59f, 1.00f);
+		colors[ImGuiCol_Separator] = ImVec4(0.24f, 0.24f, 0.26f, 0.85f);
+		colors[ImGuiCol_SeparatorHovered] = accentHover;
+		colors[ImGuiCol_SeparatorActive] = accentActive;
 
-		// Inputs, DragFloats e Checkboxes (Quase preto azulado: ~17, 22, 26)
-		colors[ImGuiCol_FrameBg] = ImVec4(0.07f, 0.09f, 0.10f, 0.8f);
-		colors[ImGuiCol_FrameBgHovered] = ImVec4(0.12f, 0.15f, 0.18f, 0.9f);
-		colors[ImGuiCol_FrameBgActive] = ImVec4(0.16f, 0.21f, 0.25f, 0.9f);
+		// Inputs, Combos e DragFloats
+		colors[ImGuiCol_FrameBg] = bgFrame;
+		colors[ImGuiCol_FrameBgHovered] = ImVec4(0.125f, 0.125f, 0.138f, 1.00f);
+		colors[ImGuiCol_FrameBgActive] = ImVec4(0.165f, 0.165f, 0.180f, 1.00f);
 
-		// Barra de Título das Janelas / Dock (~22, 39, 60)
-		colors[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.15f, 0.24f, 1.00f);
-		colors[ImGuiCol_TitleBgActive] = ImVec4(0.12f, 0.22f, 0.35f, 1.00f);
-		colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.09f, 0.15f, 0.24f, 0.75f);
+		// Barras de Título
+		colors[ImGuiCol_TitleBg] = bgDarkest;
+		colors[ImGuiCol_TitleBgActive] = ImVec4(0.105f, 0.105f, 0.115f, 1.00f);
+		colors[ImGuiCol_TitleBgCollapsed] = bgDarkest;
 
-		// Botões, Headers ("Transform") e Seleções (Azul ~60, 105, 150)
-		colors[ImGuiCol_Button] = ImVec4(0.24f, 0.41f, 0.59f, 1.00f);
-		colors[ImGuiCol_ButtonHovered] = ImVec4(0.29f, 0.51f, 0.75f, 1.00f);
-		colors[ImGuiCol_ButtonActive] = ImVec4(0.18f, 0.35f, 0.53f, 1.00f);
+		// Botões neutros
+		colors[ImGuiCol_Button] = ImVec4(0.205f, 0.205f, 0.222f, 1.00f);
+		colors[ImGuiCol_ButtonHovered] = ImVec4(0.275f, 0.275f, 0.296f, 1.00f);
+		colors[ImGuiCol_ButtonActive] = accentActive;
 
-		colors[ImGuiCol_Header] = ImVec4(0.20f, 0.34f, 0.49f, 1.00f);
-		colors[ImGuiCol_HeaderHovered] = ImVec4(0.26f, 0.45f, 0.65f, 1.00f);
-		colors[ImGuiCol_HeaderActive] = ImVec4(0.29f, 0.51f, 0.75f, 1.00f);
+		// Headers (componentes colapsáveis / seleção do Outliner)
+		colors[ImGuiCol_Header] = ImVec4(0.195f, 0.195f, 0.212f, 1.00f);
+		colors[ImGuiCol_HeaderHovered] = ImVec4(0.250f, 0.250f, 0.272f, 1.00f);
+		colors[ImGuiCol_HeaderActive] = ImVec4(accent.x, accent.y, accent.z, 0.38f);
 
-		// Abas do Docking ("Control pannel", "Inspector")
-		colors[ImGuiCol_Tab] = ImVec4(0.14f, 0.24f, 0.36f, 1.00f);
-		colors[ImGuiCol_TabHovered] = ImVec4(0.29f, 0.51f, 0.75f, 1.00f);
-		colors[ImGuiCol_TabSelected] = ImVec4(0.25f, 0.46f, 0.70f, 1.00f);
-		colors[ImGuiCol_TabDimmed] = ImVec4(0.09f, 0.15f, 0.24f, 1.00f);
-		colors[ImGuiCol_TabDimmedSelected] = ImVec4(0.18f, 0.32f, 0.48f, 1.00f);
+		// Abas (aba ativa "emenda" sem costura no fundo da janela)
+		colors[ImGuiCol_Tab] = ImVec4(0.100f, 0.100f, 0.110f, 1.00f);
+		colors[ImGuiCol_TabHovered] = ImVec4(0.210f, 0.210f, 0.228f, 1.00f);
+		colors[ImGuiCol_TabSelected] = bgWindow;
+		colors[ImGuiCol_TabSelectedOverline] = accent;
+		colors[ImGuiCol_TabDimmed] = bgDarkest;
+		colors[ImGuiCol_TabDimmedSelected] = ImVec4(0.120f, 0.120f, 0.130f, 1.00f);
+		colors[ImGuiCol_TabDimmedSelectedOverline] = ImVec4(accent.x, accent.y, accent.z, 0.40f);
 
-		// Checkmark, Sliders e Destaques (Azul vivo ~58, 128, 224)
-		colors[ImGuiCol_CheckMark] = ImVec4(0.23f, 0.50f, 0.88f, 1.00f);
-		colors[ImGuiCol_SliderGrab] = ImVec4(0.24f, 0.45f, 0.68f, 1.00f);
-		colors[ImGuiCol_SliderGrabActive] = ImVec4(0.29f, 0.55f, 0.85f, 1.00f);
-		colors[ImGuiCol_DockingPreview] = ImVec4(0.24f, 0.45f, 0.68f, 0.70f);
+		// Scrollbars
+		colors[ImGuiCol_ScrollbarBg] = ImVec4(0.085f, 0.085f, 0.092f, 0.60f);
+		colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.26f, 0.26f, 0.28f, 1.00f);
+		colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.35f, 0.35f, 0.38f, 1.00f);
+		colors[ImGuiCol_ScrollbarGrabActive] = accent;
 
-		// Ajuste para Multi-Viewports (mantém cantos retos quando a janela sai do app)
+		// Checkmarks, Sliders, Resize e Docking
+		colors[ImGuiCol_CheckMark] = accent;
+		colors[ImGuiCol_SliderGrab] = ImVec4(0.42f, 0.42f, 0.46f, 1.00f);
+		colors[ImGuiCol_SliderGrabActive] = accent;
+		colors[ImGuiCol_ResizeGrip] = ImVec4(0.26f, 0.26f, 0.28f, 0.25f);
+		colors[ImGuiCol_ResizeGripHovered] = accentHover;
+		colors[ImGuiCol_ResizeGripActive] = accentActive;
+		colors[ImGuiCol_DockingPreview] = ImVec4(accent.x, accent.y, accent.z, 0.45f);
+
+		// Tabelas
+		colors[ImGuiCol_TableHeaderBg] = ImVec4(0.110f, 0.110f, 0.120f, 1.00f);
+		colors[ImGuiCol_TableBorderStrong] = ImVec4(0.070f, 0.070f, 0.078f, 1.00f);
+		colors[ImGuiCol_TableBorderLight] = ImVec4(0.180f, 0.180f, 0.195f, 0.60f);
+
+		// Multi-Viewports
 		if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
 			style.WindowRounding = 0.0f;
 			style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 		}
 
-		// Aplica o DPI scale por cima dos tamanhos configurados
 		style.ScaleAllSizes(main_scale);
 		style.FontScaleDpi = main_scale;
 	}

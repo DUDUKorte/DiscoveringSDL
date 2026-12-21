@@ -107,19 +107,14 @@ public:
 			ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f), dockspace_flags);
 		}
 
-		if (ImGui::BeginMenuBar()) {
-			if (ImGui::BeginMenu("File")) {
-				if (ImGui::MenuItem("Exit")) { /*LE::LeandroApplication::Get().Close();*/ }
-				ImGui::EndMenu();
-			}
-			ImGui::EndMenuBar();
-		}
+		m_ControlPanel.OnImGuiRenderMainMenuBar(m_ActiveScene.get(), m_SelectedEntity);
 		
-
-		ImGui::Begin("Viewport");
+		/// VIEWPORT
+		ImGui::Begin("Viewport", nullptr, ImGuiWindowFlags_MenuBar);
+		m_ControlPanel.OnImGuiRenderViewportMenuBar(m_GuizmoOperation, m_GuizmoMode, m_Camera);
 		
 		ImVec2 avail = ImGui::GetContentRegionAvail();
-		m_ViewportSize = { avail.x, avail.y };
+		m_ViewportSize = { glm::max(avail.x, 10.0f), glm::max(avail.y, 10.0f) };
 		ImGui::Image((ImTextureID)m_ViewportFB->GetColorAttachment(0), avail);
 
 		/// DRAW GuIZMO
@@ -130,6 +125,7 @@ public:
 		m_ViewportBoundsMin = { ImGui::GetItemRectMin().x, ImGui::GetItemRectMin().y };
 		m_ViewportFocused = ImGui::IsWindowFocused();
 		m_ViewportHovered = ImGui::IsWindowHovered();
+
 
 		ImGui::End();
 

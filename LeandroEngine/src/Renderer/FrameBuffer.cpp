@@ -51,7 +51,7 @@ void LE::FrameBuffer::Create()
 
 void LE::FrameBuffer::Resize(uint32_t width, uint32_t height)
 {
-	if (width == 0 || height == 0 || width == m_Width || height == m_Height) { return; }
+	if (width <= 0 || height <= 0 || width == m_Width || height == m_Height) { return; }
 	Destroy();
 	m_Width = width;
 	m_Height = height;
