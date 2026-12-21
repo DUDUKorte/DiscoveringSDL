@@ -117,12 +117,11 @@ void ControlPanel::OnImGuiRenderMainMenuBar(LE::Scene* activeScene, LE::Entity& 
 			if (!selectedPath.empty()) {
 				std::string meshName = std::filesystem::path(selectedPath).stem().string();
 				selectedEntity = activeScene->CreateEntity("Imported Entity");
-				selectedEntity.AddComponent<LE::MaterialComponent>().BaseColor = { 0.4f, 0.4f, 0.4f };
+				selectedEntity.AddComponent<LE::MaterialComponent>().BaseColor = { 1.0f, 1.0f, 1.0f };
 				selectedEntity.AddComponent<LE::MeshComponent>().ObjPath = selectedPath;
 
 				selectedEntity.GetComponent<LE::NameComponent>().Name = meshName + "_" + std::to_string(uint32_t(selectedEntity));
 				selectedEntity.GetComponent<LE::TransformComponent>().Position = { 0.0f, 0.0f, 0.0f };
-				selectedEntity.GetComponent<LE::TransformComponent>().Scale = { 30.0f, 30.0f, 30.0f };
 				selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh(selectedPath);
 
 				LE_INFO("OBJ importado com sucesso: " + selectedPath);

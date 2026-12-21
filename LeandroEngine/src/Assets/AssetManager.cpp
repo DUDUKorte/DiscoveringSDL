@@ -118,7 +118,7 @@ std::string LE::AssetManager::OpenObjFileDialog() // https://winprog.org/tutoria
 	ofn.lpstrFile = filePath;
 	ofn.nMaxFile = sizeof(filePath);
 	// Filtro: Nome exibido \0 Extensão \0
-	ofn.lpstrFilter = "Wavefront OBJ (*.obj); GLTF (*.gltf); GLB (*.glb)\0*.obj;*.gltf;*.glb\0Todos os Arquivos (*.*)\0*.*\0";
+	ofn.lpstrFilter = "GLTF (*.gltf); GLB (*.glb)\0*.gltf;*.glb\0Todos os Arquivos (*.*)\0*.*\0";
 	ofn.nFilterIndex = 1;
 	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 
@@ -648,7 +648,8 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 					}
 				}
 			}
-			mesh->SubMeshes.push_back({ firstVertex, vertexCount, primTexture, std::string(model.materials[prim.material].name.data, model.materials[prim.material].name.len) });
+			std::string submeshName = model.materials_count > 0 ? std::string(model.materials[prim.material].name.data, model.materials[prim.material].name.len) : "Null";
+			mesh->SubMeshes.push_back({ firstVertex, vertexCount, primTexture, submeshName });
 		}
 	}
 

@@ -272,8 +272,15 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 			anyAvailable = true;
 			if (ImGui::MenuItem("Mesh")) {
 				selectedEntity.AddComponent<LE::MeshComponent>();
-				selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/cubo.obj";
-				selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/cubo.obj");
+				if (selectedEntity.HasComponent<LE::LightComponent>()) {
+					selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/sphere.glb";
+					selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/sphere.glb");
+					selectedEntity.GetComponent<LE::TransformComponent>().Scale = { 0.5f, 0.5f, 0.5f };
+				}
+				else {
+					selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/cube.glb";
+					selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/cube.glb");
+				}
 
 				if (selectedEntity.HasComponent<LE::PhysicsComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
 					LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
