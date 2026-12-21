@@ -39,6 +39,8 @@ namespace LE {
 		float Specular = 0.5f; // ks
 		float Shininess = 32.0f; // n
 		bool AffectedByLights = true;
+		bool MaterialOverride = false;
+		std::vector<std::shared_ptr<TextureAsset>> TextureOverrides = {};
 	};
 
 	struct MeshComponent {

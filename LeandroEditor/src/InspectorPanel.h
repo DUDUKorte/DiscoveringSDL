@@ -338,7 +338,8 @@ void InspectorPanel::OnImGuiRenderTranformComponent(LE::Entity& selectedEntity)
 void InspectorPanel::OnImGuiRenderMaterialComponent(LE::Entity& selectedEntity)
 {
 	LE::MaterialComponent& matComp = selectedEntity.GetComponent<LE::MaterialComponent>();
-	if (BeginPropertyTable("MaterialTable")) {
+
+	if (BeginPropertyTable("MaterialTable", 132.0f)) {
 		PropertyRowLabel("Base Color");
 		ImGui::ColorEdit3("##BaseColor", glm::value_ptr(matComp.BaseColor));
 
@@ -357,9 +358,140 @@ void InspectorPanel::OnImGuiRenderMaterialComponent(LE::Entity& selectedEntity)
 		PropertyRowLabel("Affected By Lights");
 		ImGui::Checkbox("##AffectedByLights", &matComp.AffectedByLights);
 
+		if (selectedEntity.HasComponent<LE::MeshComponent>()) {
+			PropertyRowLabel("Material Override");
+			ImGui::Checkbox("##MaterialOverride", &matComp.MaterialOverride);
+		}
+
 		ImGui::EndTable();
 	}
+
+	if (!matComp.MaterialOverride || !selectedEntity.HasComponent<LE::MeshComponent>()) {
+		return;
+	}
+
+	const auto& rawMesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+	if (!rawMesh || rawMesh->SubMeshes.empty()) {
+		ImGui::Spacing();
+		ImGui::TextDisabled("No submeshes available to override.");
+		return;
+	}
+
+	// Mantém o vetor sincronizado mesmo se a mesh da entidade for trocada
+	if (matComp.TextureOverrides.size() != rawMesh->SubMeshes.size()) {
+		matComp.TextureOverrides.clear();
+		matComp.TextureOverrides.reserve(rawMesh->SubMeshes.size());
+		for (const LE::SubMesh& sub : rawMesh->SubMeshes) {
+			matComp.TextureOverrides.emplace_back(sub.Texture ? sub.Texture : LE::Renderer3D::s_WhiteTexture);
+		}
+	}
+
+	ImGui::Spacing();
+	ImGui::SeparatorText("Material Override");
+
+	constexpr float thumbSize = 50.0f;
+	constexpr float cellPadY = 8.0f;
+	const float rowHeight = thumbSize + (cellPadY * 2.0f);
+	const float estimatedHeight = static_cast<float>(matComp.TextureOverrides.size()) * rowHeight + 16.0f;
+	const float childHeight = glm::clamp(estimatedHeight, rowHeight + 16.0f, 400.0f);
+
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
+	if (ImGui::BeginChild("TexturesOverride", ImVec2(0.0f, childHeight), ImGuiChildFlags_Borders)) {
+		ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+		ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, cellPadY));
+		if (ImGui::BeginTable("TexturesTable", 2, ImGuiTableFlags_BordersInnerH)) {
+			ImGui::TableSetupColumn("Slot", ImGuiTableColumnFlags_WidthFixed, 112.0f);
+			ImGui::TableSetupColumn("Texture", ImGuiTableColumnFlags_WidthStretch);
+
+			for (size_t i = 0; i < matComp.TextureOverrides.size(); i++) {
+				ImGui::PushID(static_cast<int>(i));
+
+				const LE::SubMesh& sub = rawMesh->SubMeshes[i];
+				const std::shared_ptr<LE::TextureAsset>& defaultTex = sub.Texture ? sub.Texture : LE::Renderer3D::s_WhiteTexture;
+				std::shared_ptr<LE::TextureAsset>& currentTex = matComp.TextureOverrides[i];
+				if (!currentTex) {
+					currentTex = defaultTex;
+				}
+
+				ImGui::TableNextRow();
+
+				// Coluna 0: nome do slot centralizado na altura da miniatura
+				ImGui::TableSetColumnIndex(0);
+				const float col0StartY = ImGui::GetCursorPosY();
+				ImGui::SetCursorPosY(col0StartY + glm::max(0.0f, (thumbSize - ImGui::GetTextLineHeight()) * 0.5f));
+				const std::string slotLabel = (!sub.Name.empty() && sub.Name != "Null")
+					? sub.Name
+					: ("Slot " + std::to_string(i));
+				ImGui::TextDisabled("%s", slotLabel.c_str());
+
+				// Coluna 1: miniatura com moldura + texto e botão centralizados verticalmente
+				ImGui::TableSetColumnIndex(1);
+				const float rowStartY = ImGui::GetCursorPosY();
+
+				if (currentTex && currentTex->GPUTexture) {
+					ImTextureRef texture = (ImTextureRef)currentTex->GPUTexture;
+					ImGui::Image(texture, ImVec2(thumbSize, thumbSize));
+				}
+				else {
+					ImGui::Dummy(ImVec2(thumbSize, thumbSize));
+				}
+				drawList->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), IM_COL32(72, 72, 80, 255), 2.0f);
+				if (currentTex && !currentTex->FilePath.empty()) {
+					ImGui::SetItemTooltip("%s", currentTex->FilePath.c_str());
+				}
+
+				ImGui::SameLine(0.0f, 10.0f);
+
+				constexpr float innerGap = 4.0f;
+				const float groupHeight = ImGui::GetTextLineHeight() + innerGap + ImGui::GetFrameHeight();
+				const float groupOffsetY = glm::max(0.0f, (thumbSize - groupHeight) * 0.5f);
+
+				ImGui::SetCursorPosY(rowStartY + groupOffsetY);
+				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, innerGap));
+				ImGui::BeginGroup();
+				{
+					const std::string& filePath = currentTex ? currentTex->FilePath : std::string();
+					const std::string displayName = filePath.empty()
+						? "Default (White)"
+						: std::filesystem::path(filePath).filename().string();
+					ImGui::TextUnformatted(displayName.c_str());
+					if (!filePath.empty()) {
+						ImGui::SetItemTooltip("%s", filePath.c_str());
+					}
+
+					if (ImGui::Button("Change Texture")) {
+						std::string path = LE::AssetManager::OpenImageFileDialog();
+						if (!path.empty()) {
+							std::shared_ptr<LE::TextureAsset> newTexture = LE::AssetManager::LoadTexture(path);
+							if (newTexture) {
+								currentTex = newTexture;
+							}
+						}
+					}
+
+					if (currentTex != defaultTex) {
+						ImGui::SameLine();
+						if (ImGui::Button("Reset")) {
+							currentTex = defaultTex;
+						}
+						ImGui::SetItemTooltip("Restore original submesh texture");
+					}
+				}
+				ImGui::EndGroup();
+				ImGui::PopStyleVar();
+
+				ImGui::PopID();
+			}
+
+			ImGui::EndTable();
+		}
+		ImGui::PopStyleVar();
+	}
+	ImGui::EndChild();
+	ImGui::PopStyleVar();
 }
+
 
 void InspectorPanel::OnImGuiRenderMeshComponent(LE::Entity& selectedEntity)
 {
@@ -377,8 +509,28 @@ void InspectorPanel::OnImGuiRenderMeshComponent(LE::Entity& selectedEntity)
 		ImGui::EndTable();
 	}
 
+	//if (meshComp.RawMesh->SubMeshes.size() > 1) {
+	//	if (ImGui::BeginChild("Textures")) {
+	//		ImVec2 avail = ImGui::GetContentRegionAvail();
+	//		for (size_t i = 0; i < meshComp.RawMesh->SubMeshes.size(); i++) {
+	//			std::string texName = "Texture" + std::to_string(i);
+	//			if (ImGui::BeginChild(texName.c_str(), { avail.x, 50.0f })) {
+	//				ImGui::Image((ImTextureRef)meshComp.RawMesh->SubMeshes[i].Texture->GPUTexture, { 50.0f, 50.0f });
+	//				ImGui::SameLine();
+	//				ImGui::Text(std::string("Texture " + std::to_string(i)).c_str());
+	//				ImGui::SameLine();
+	//				if (ImGui::Button("Change Texture")) {
+	//					LE_INFO("Should change texture: " + std::to_string(i));
+	//				}
+	//			}
+	//			ImGui::EndChild();
+	//		}
+	//	}
+	//	ImGui::EndChild();
+	//}
+
 	ImGui::Spacing();
-	if (ImGui::Button("Load .obj", ImVec2(-FLT_MIN, 0.0f))) {
+	if (ImGui::Button("Import Model", ImVec2(-FLT_MIN, 0.0f))) {
 		std::string path = LE::AssetManager::OpenObjFileDialog();
 		if (!path.empty()) {
 			meshComp.RawMesh = LE::AssetManager::LoadMesh(path);

@@ -126,7 +126,6 @@ public:
 		m_ViewportFocused = ImGui::IsWindowFocused();
 		m_ViewportHovered = ImGui::IsWindowHovered();
 
-
 		ImGui::End();
 
 		// aqui seria tudo do imgui (o render e tal)

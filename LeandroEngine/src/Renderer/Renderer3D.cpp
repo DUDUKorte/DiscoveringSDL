@@ -510,8 +510,17 @@ namespace LE {
 		SDL_BindGPUVertexBuffers(s_RenderPass, 0, &binding, 1);
 
 		/// texuraaaaa
-		for (const SubMesh& sub : mesh->SubMeshes) {
-			auto& tex = (sub.Texture && sub.Texture->GPUTexture) ? sub.Texture: s_WhiteTexture;
+		for (size_t i = 0; i < mesh->SubMeshes.size(); i++) {
+			const SubMesh& sub = mesh->SubMeshes[i];
+
+			std::shared_ptr<TextureAsset> tex;
+			if (mat.MaterialOverride) {
+				tex = mat.TextureOverrides[i] ? mat.TextureOverrides[i] : s_WhiteTexture;
+			}
+			else {
+				tex = (sub.Texture && sub.Texture->GPUTexture) ? sub.Texture : s_WhiteTexture;
+			}
+
 			SDL_GPUTextureSamplerBinding texBinding = { tex->GPUTexture, tex->GPUSampler };
 			SDL_BindGPUFragmentSamplers(s_RenderPass, 0, &texBinding, 1);
 

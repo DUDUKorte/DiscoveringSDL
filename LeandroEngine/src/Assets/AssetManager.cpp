@@ -26,6 +26,7 @@
 #include <stb_image.h>
 
 std::vector<std::shared_ptr<LE::MeshAsset>> LE::AssetManager::m_MeshAssetCache = {};
+std::vector<std::shared_ptr<LE::TextureAsset>> LE::AssetManager::m_TextureAssetCache = {};
 
 void LE::AssetManager::Init()
 {
@@ -38,6 +39,10 @@ void LE::AssetManager::Shutdown(){
 		LE::Renderer3D::ReleaseMeshGPU(m);
 	}
 	m_MeshAssetCache.clear();
+	for (std::shared_ptr<TextureAsset> t : m_TextureAssetCache) {
+		//LE::Renderer3D::ReleaseTextureGPU(t); // TODO
+	}
+	m_TextureAssetCache.clear();
 }
 
 std::shared_ptr<LE::MeshAsset> LE::AssetManager::LoadMesh(std::string path)
@@ -50,7 +55,7 @@ std::shared_ptr<LE::MeshAsset> LE::AssetManager::LoadMesh(std::string path)
 	// primeiro verificar em cache se já tem a mesh carregada
 	for (std::shared_ptr<MeshAsset> meshAsset : m_MeshAssetCache) {
 		if (meshAsset->FilePath == path) {
-			LE_CORE_TRACE("USING CACHED OBJ");
+			LE_CORE_TRACE("USING CACHED MODEL: " + path);
 			return meshAsset;
 		}
 	}
@@ -68,6 +73,37 @@ std::shared_ptr<LE::MeshAsset> LE::AssetManager::LoadMesh(std::string path)
 	m_MeshAssetCache.emplace_back(newMesh);
 
 	return newMesh;
+}
+
+std::shared_ptr<LE::TextureAsset> LE::AssetManager::LoadTexture(std::string path)
+{
+	path = LE::AssetManager::ToRelativeAssetPath(path);
+	if (path.empty()) {
+		return nullptr;
+	}
+
+	for (std::shared_ptr<TextureAsset> textureAsset : m_TextureAssetCache) {
+		if (textureAsset->FilePath == path) {
+			LE_CORE_TRACE("USING CACHED TEXTURE: " + path);
+			return textureAsset;
+		}
+	}
+
+	std::shared_ptr<TextureAsset> newTexture = std::make_shared<TextureAsset>();
+	int w, h, channels;
+	unsigned char* pixels = stbi_load(path.c_str(), &w, &h, &channels, 4);
+
+	if (pixels) {
+		LE::Renderer3D::UploadTextureToGPU(newTexture, pixels, w, h);
+		stbi_image_free(pixels);
+		newTexture->FilePath = path;
+	}
+	else {
+		return nullptr;
+	}
+	m_TextureAssetCache.emplace_back(newTexture);
+
+	return newTexture;
 }
 
 std::string LE::AssetManager::OpenObjFileDialog() // https://winprog.org/tutorial/app_two.html
@@ -107,6 +143,30 @@ std::string LE::AssetManager::OpenLuaFileDialog() // https://winprog.org/tutoria
 	ofn.nMaxFile = sizeof(filePath);
 	// Filtro: Nome exibido \0 Extensão \0
 	ofn.lpstrFilter = "Lua Script (*.lua)\0*.lua\0Todos os Arquivos (*.*)\0*.*\0";
+	ofn.nFilterIndex = 1;
+	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+
+	if (GetOpenFileNameA(&ofn) == TRUE)
+	{
+		return ToRelativeAssetPath(ofn.lpstrFile);
+	}
+#endif
+	return ""; // se cancelar
+}
+
+std::string LE::AssetManager::OpenImageFileDialog()
+{
+#ifdef _WIN32
+	char filePath[MAX_PATH] = {};
+
+	OPENFILENAMEA ofn;
+	ZeroMemory(&ofn, sizeof(ofn));
+	ofn.lStructSize = sizeof(ofn);
+	ofn.hwndOwner = nullptr;
+	ofn.lpstrFile = filePath;
+	ofn.nMaxFile = sizeof(filePath);
+	// Filtro: Nome exibido \0 Extensão \0
+	ofn.lpstrFilter = "Image PNG (*.png)\0*.png\0Todos os Arquivos (*.*)\0*.*\0";
 	ofn.nFilterIndex = 1;
 	ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 
@@ -401,7 +461,7 @@ void LE::AssetManager::LoadObjFile(std::string path, std::shared_ptr<LE::MeshAss
 	}
 
 	mesh->SubMeshes.clear();
-	mesh->SubMeshes.push_back({ 0, (uint32_t)gpuVertices.size(), nullptr });
+	mesh->SubMeshes.push_back({ 0, (uint32_t)gpuVertices.size(), LE::Renderer3D::s_WhiteTexture });
 
 	// aqui daí a mesh sai com o GPUBuffer e o vertex count setados e prontos!
 	LE::Renderer3D::UploadMeshToGPU(mesh, gpuVertices);
@@ -549,15 +609,29 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 						if (!loadedImages[imgIdx]) {
 							tg3_image img = model.images[imgIdx];
 							if (img.buffer_view >= 0) {
-								tg3_buffer_view bufView = model.buffer_views[img.buffer_view];
-								const uint8_t* rawBytes = model.buffers[bufView.buffer].data.data + bufView.byte_offset;
-								int w, h, channels;
-								unsigned char* pixels = stbi_load_from_memory(rawBytes, (int)bufView.byte_length, &w, &h, &channels, 4);
-								if (pixels) {
-									std::shared_ptr<TextureAsset> newTexture = std::make_shared<TextureAsset>();
-									LE::Renderer3D::UploadTextureToGPU(newTexture, pixels, w, h);
-									stbi_image_free(pixels);
-									loadedImages[imgIdx] = newTexture;
+								std::string textureName = std::string(meshData.name.data, meshData.name.len) + "";
+								
+								for (std::shared_ptr<TextureAsset> textureAsset : m_TextureAssetCache) {
+									if (textureAsset->FilePath == textureName) {
+										LE_CORE_TRACE("USING CACHED TEXTURE: " + path);
+										loadedImages[imgIdx] = textureAsset;
+									}
+								}
+
+								if (!loadedImages[imgIdx]) {
+									tg3_buffer_view bufView = model.buffer_views[img.buffer_view];
+									const uint8_t* rawBytes = model.buffers[bufView.buffer].data.data + bufView.byte_offset;
+									int w, h, channels;
+									unsigned char* pixels = stbi_load_from_memory(rawBytes, (int)bufView.byte_length, &w, &h, &channels, 4);
+									if (pixels) {
+										std::shared_ptr<TextureAsset> newTexture = std::make_shared<TextureAsset>();
+										LE::Renderer3D::UploadTextureToGPU(newTexture, pixels, w, h);
+										stbi_image_free(pixels);
+
+										newTexture->FilePath = textureName;
+										loadedImages[imgIdx] = newTexture;
+										m_TextureAssetCache.emplace_back(newTexture);
+									}
 								}
 							}
 							else if (img.uri.len > 0) {
@@ -565,23 +639,16 @@ void LE::AssetManager::LoadGLTFFile(std::string path, std::shared_ptr<LE::MeshAs
 								UrlUnescapeA(uri.data(), nullptr, nullptr, URL_UNESCAPE_INPLACE | URL_UNESCAPE_AS_UTF8);
 								uri.resize(std::strlen(uri.c_str()));
 								std::filesystem::path imgPath = std::filesystem::path(path).parent_path() / uri;
-								LE_CORE_INFO("LOADDED TEXTURE FROM LOCAL: " + uri);
-								int w, h, channels;
-								unsigned char* pixels = stbi_load(imgPath.string().c_str(), &w, &h, &channels, 4);
-
-								if (pixels) {
-									std::shared_ptr<TextureAsset> newTexture = std::make_shared<TextureAsset>();
-									LE::Renderer3D::UploadTextureToGPU(newTexture, pixels, w, h);
-									stbi_image_free(pixels);
-									loadedImages[imgIdx] = newTexture;
-								}
+								
+								std::shared_ptr<TextureAsset> newTexture = LoadTexture(imgPath.string());
+								loadedImages[imgIdx] = newTexture;
 							}
 						}
 						primTexture = loadedImages[imgIdx];
 					}
 				}
 			}
-			mesh->SubMeshes.push_back({ firstVertex, vertexCount, primTexture });
+			mesh->SubMeshes.push_back({ firstVertex, vertexCount, primTexture, std::string(model.materials[prim.material].name.data, model.materials[prim.material].name.len) });
 		}
 	}
 

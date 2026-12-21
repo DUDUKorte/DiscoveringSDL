@@ -10,6 +10,7 @@ namespace LE {
 		uint32_t FirstVertex = 0;
 		uint32_t VertexCount = 0;
 		std::shared_ptr<TextureAsset> Texture = nullptr;
+		std::string Name = "Null";
 	};
 
 	class MeshAsset {
