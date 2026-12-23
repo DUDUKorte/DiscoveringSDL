@@ -67,7 +67,6 @@ namespace LE {
 
 	public:
 		static void Init();
-		static void CreateGPUPipeline();
 		static void Shutdown();
 
 		static void UpdateResize();
@@ -76,6 +75,8 @@ namespace LE {
 		// deletar
 		static void DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent material);
 	
+		// DEBUG
+		static void DrawDebugLine(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color);
 
 		// Ciclo de desenho 3D dentro de um frame
 		static void BeginScene(Camera* camera, const glm::vec3& clearColor, LE::FrameBuffer* target);
@@ -84,12 +85,18 @@ namespace LE {
 		static void UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices);
 		static void UploadTextureToGPU(std::shared_ptr<TextureAsset> texture, const void* pixels, uint32_t width, uint32_t height);
 		static void ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh);
-
+	
+	private:
+		static void CreateGPUPipeline();
+		static void CreateDebugPipeline();
+		static void EnsureDebugBufferCapacity(size_t vertexCount);
+		static void FlushDebugLines();
+	
+	public:
 		static Camera* MainCamera;
 		static glm::vec3 AmbientLight;
 		static LightAlgorithms LightAlgorithm;
 
-		//static SDL_GPUTexture* DepthTexture;
 		static std::shared_ptr<TextureAsset> s_WhiteTexture;
 		static bool UsePerspective;
 		static bool WireframeMode;
@@ -103,5 +110,22 @@ namespace LE {
 
 		static GraphicsContext* s_GraphicsContext;
 		static SDL_GPURenderPass* s_RenderPass;
+	
+		static bool DebugDrawEnabled;
+
+	private:
+		struct DebugLineVertex {
+			glm::vec3 Position;
+			glm::vec4 Color;
+		};
+
+		static FrameBuffer* s_CurrentTarget;
+		static SDL_GPUShader* m_DebugVertexShader;
+		static SDL_GPUShader* m_DebugFragmentShader;
+		static SDL_GPUGraphicsPipeline* s_DebugPipeline;
+		static SDL_GPUBuffer* s_DebugVertexBuffer;
+		static SDL_GPUTransferBuffer* s_DebugTransferBuffer;
+		static size_t s_DebugCapacityVertices;
+		static std::vector<DebugLineVertex> s_DebugLines;
 	};
 }

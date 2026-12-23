@@ -33,10 +33,10 @@ namespace LE {
 		LayerStack m_LayerStack;
 
 		bool m_Running = true;
-		float m_LastFrameTime = 0.0f;
 
 		float deltaTime = 0.0f;
-		float old_deltaTime = 0.0f, new_deltaTime = 0.0f;
+		uint64_t old_deltaTime = 0.0f;
+		uint64_t new_deltaTime = 0.0f;
 
 		static LeandroApplication* s_Instance;
 	};

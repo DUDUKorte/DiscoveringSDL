@@ -9,6 +9,11 @@ namespace LE {
 
 	class PhysicsEngine {
 	public:
+
+		static void Init();
+		static void Shutdown();
+
+
 		static void UpdateAndCheckCollision(Scene* scene);
 		static void ResolvePhysics(Scene* scene);
 

@@ -2,7 +2,7 @@
 #include <string>
 #include <entt/entt.hpp>
 #include <memory>
-
+#include "Physics/PhysicsWorld.h"
 
 namespace LE {
 	class Camera;
@@ -22,8 +22,11 @@ namespace LE {
 		template <typename Component>
 		void CopyEnttComponent(Entity srcEntity, Entity& dstEntity);
 
-		void OnUpdateEditor(float ts, LE::Camera* editorCamera);
-		void OnUpdateRuntime(float ts);
+		void OnRuntimeStart();
+		void OnRuntimeStop();
+
+		void OnUpdateEditor(float deltaTime, LE::Camera* editorCamera);
+		void OnUpdateRuntime(float deltaTime);
 
 		entt::registry& Reg() { return m_Registry; }
 		static std::unique_ptr<Scene> Copy(Scene* other);
@@ -33,5 +36,7 @@ namespace LE {
 
 		friend class Entity;
 		friend class SceneSerializer;
+
+		std::unique_ptr<PhysicsWorld> m_PhysicsWorld;
 	};
 }

@@ -98,7 +98,7 @@ void LE::ScriptEngine::OnBeginPlay(Entity entity) {
 	}
 }
 
-void LE::ScriptEngine::OnTick(Entity entity, float deltaTime) {
+void LE::ScriptEngine::OnTick(Entity entity, uint64_t deltaTime) {
 	auto it = s_EntityEnvs.find((entt::entity)entity);
 	if (it == s_EntityEnvs.end() || !it->second.valid()) return;
 

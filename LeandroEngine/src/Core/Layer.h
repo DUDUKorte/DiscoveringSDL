@@ -10,7 +10,7 @@ namespace LE {
 
 		virtual void OnAttatch() {}
 		virtual void OnDetach() {}
-		virtual void OnUpdate(float ts) {}
+		virtual void OnUpdate(float  deltaTime) {}
 		virtual void OnEvent(SDL_Event* event) {}
 		virtual void OnImGuiRender() {}
 

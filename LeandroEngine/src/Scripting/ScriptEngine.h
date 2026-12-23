@@ -34,7 +34,7 @@ namespace LE {
 		static void ClearEnvironments();
 
 		static void OnBeginPlay(Entity entity);
-		static void OnTick(Entity entity, float deltaTime);
+		static void OnTick(Entity entity, uint64_t deltaTime);
 		static void OnUI(Entity entity);
 		static void OnInput(Entity entity, const SDL_Event* event);
 		static void OnDestroy(Entity entity);

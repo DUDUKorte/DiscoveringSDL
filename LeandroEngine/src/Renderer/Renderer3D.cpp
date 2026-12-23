@@ -8,6 +8,9 @@
 #include <Renderer/ShaderCompiler.h>
 #include <Core/Application.h>
 #include <memory>
+#include <cstddef>
+#include <vector>
+#include <cstring>
 
 namespace LE {
 	//SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
@@ -29,6 +32,17 @@ namespace LE {
 
 	GraphicsContext* Renderer3D::s_GraphicsContext = nullptr;
 	SDL_GPURenderPass* Renderer3D::s_RenderPass = nullptr;
+
+	// debug
+	bool Renderer3D::DebugDrawEnabled = true;
+	FrameBuffer* Renderer3D::s_CurrentTarget = nullptr;
+	SDL_GPUShader* Renderer3D::m_DebugVertexShader = nullptr;
+	SDL_GPUShader* Renderer3D::m_DebugFragmentShader = nullptr;
+	SDL_GPUGraphicsPipeline* Renderer3D::s_DebugPipeline = nullptr;
+	SDL_GPUBuffer* Renderer3D::s_DebugVertexBuffer = nullptr;
+	SDL_GPUTransferBuffer* Renderer3D::s_DebugTransferBuffer = nullptr;
+	size_t Renderer3D::s_DebugCapacityVertices = 0;
+	std::vector<Renderer3D::DebugLineVertex> Renderer3D::s_DebugLines;
 
 	const char* vertexShaderSource = R"(
 	#version 450
@@ -167,30 +181,46 @@ namespace LE {
 	}
 	)";
 
+
+	// debug
+	const char* debugVertexShaderSource = R"(
+	#version 450
+	layout(location = 0) in vec3 inPosition;
+	layout(location = 1) in vec4 inColor;
+
+	layout(set = 1, binding = 0) uniform DebugVertexUniforms {
+		mat4 viewProjMatrix;
+	} ubo;
+
+	layout(location = 0) out vec4 fragColor;
+
+	void main() {
+		vec4 clipPos = ubo.viewProjMatrix * vec4(inPosition, 1.0);
+		// Em perspectiveRH_ZO (Z em [0, 1]), puxa levemente pra perto pra evitar Z-fighting na superfície da mesh
+		if (clipPos.w > 0.0) {
+			clipPos.z = max(clipPos.z - 0.0005 * clipPos.w, 0.0);
+		}
+		gl_Position = clipPos;
+		fragColor = inColor;
+	}
+	)";
+
+	const char* debugFragmentShaderSource = R"(
+	#version 450
+	layout(location = 0) in vec4 fragColor;
+	layout(location = 0) out vec4 outColor;
+
+	void main() {
+		outColor = fragColor;
+	}
+	)";
+
 	// Inicializa o renderer de Hardware
 	// tudo comentado aqui já
 	void Renderer3D::Init()
 	{
 		s_GraphicsContext = &LeandroApplication::Get().GetContext();
 		MainCamera = nullptr;
-
-		// Cria o zbuffer q a GPU vai usar aqui
-		// aparentemente a gpu faz o zbuffer e td mais automaticamente
-		// esse zbuffer varia de 0.0 até 1.0 (1.0 é mais longe)
-		// usa o znear e zfar como base pra manter no range 0-1
-		// (é literalmente só uma textura, mas agnt manda a gpu usar como o zbuffer e td só funciona)
-
-		/*		SDL_GPUTextureCreateInfo depthInfo = {};
-		depthInfo.type = SDL_GPU_TEXTURETYPE_2D; // pq a tela é 2D, lógico
-		depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth(); // tem q ser do tamanho da tela
-		depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight(); // se n, n funciona né fi
-		depthInfo.layer_count_or_depth = 1;
-		depthInfo.num_levels = 1;
-		depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT; // aparentemente esse é o tipo de valor padrão q a gpu usa pro zbuffer (float de 32 bits)
-		depthInfo.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET; // aqui agnt fala q é pra usar a textura como zbuffer (depth stencil é tipo pincel de profundidade aka zbuffer)
-		DepthTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &depthInfo);*/
-		
-		// vale lembrar q toda vez q a tela muda de tamanho tem q recriar o zbuffer com o novo tamanho e mandar ele pra ser usado pela gpu
 
 		// SHader compilation
 		// Da uma olhada nos coméntários da própria função do CompileGLSLToSDLShader (tá no .h)
@@ -204,6 +234,11 @@ namespace LE {
 		uint8_t whitePixel[4] = { 255, 255, 255, 255 };
 		s_WhiteTexture = std::make_shared<TextureAsset>();
 		UploadTextureToGPU(s_WhiteTexture, whitePixel, 1, 1);
+
+		// debug
+		m_DebugVertexShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), debugVertexShaderSource, ShaderStage::Vertex, 1);
+		m_DebugFragmentShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), debugFragmentShaderSource, ShaderStage::Fragment, 0);
+		CreateDebugPipeline();
 	}
 
 
@@ -280,12 +315,6 @@ namespace LE {
 		pipelineInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_LINE;
 		pipelineInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
 		Renderer3D::WireframePipeline = SDL_CreateGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), &pipelineInfo);
-		// TODO: Cria a pipeline do outline
-
-		// Depois de criar o pipeline, o SDL_GPU permite liberar os objetos de shader
-		// Decidi não liberar os shaders pra usar posteriormente quando atualiza entre fill e wireframe
-		//SDL_ReleaseGPUShader(MainWindow->GPUDevice, vertShader);
-		//SDL_ReleaseGPUShader(MainWindow->GPUDevice, fragShader);
 	}
 
 	void Renderer3D::Shutdown()
@@ -293,9 +322,17 @@ namespace LE {
 		//SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
 		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), WireframePipeline);
 		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), DefaultPipeline);
+		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), s_DebugPipeline);
+		SDL_ReleaseGPUTransferBuffer(s_GraphicsContext->GetDevice(), s_DebugTransferBuffer);
 		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderFill);
 		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderWireframe);
 		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_VertexShader);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_DebugVertexShader);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_DebugFragmentShader);
+		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), s_DebugVertexBuffer);
+		
+		s_DebugLines.clear();
+		s_DebugCapacityVertices = 0;
 	}
 
 	// Faz upload dos vértices da mesh pra GPU
@@ -423,17 +460,6 @@ namespace LE {
 	// é
 	void Renderer3D::DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent mat)
 	{
-		// só em via das dúvidas
-// 		if (!mesh.GetGPUBuffer())
-// 		{
-// 			//UploadMeshToGPU(mesh); // Talvez colocar um limite? tentar fazer o upload 3 vezes e marcar a mesh como invalid pra parar de tentar, se n fica spamando erro no cmd
-// 			if (!mesh.GetGPUBuffer())
-// 			{
-// 				LE_CORE_WARN("AVISO: Mesh incompativel com Hardware Renderer!!! Verifique se seu modelo 3D esta triangularizado!!!!");
-// 				return;
-// 			}
-// 		}
-
 		if (Renderer3D::WireframeMode) {
 			SDL_BindGPUGraphicsPipeline(s_RenderPass, WireframePipeline);
 		}
@@ -443,29 +469,6 @@ namespace LE {
 		vertUbo.modelMatrix = modelMatrix; // mat4 com as transformações da mesh
 		vertUbo.normalMatrix = glm::transpose(glm::inverse(vertUbo.modelMatrix)); // conserta os normais se tiver escalonado não uniformemente
 
-		//// projeção ortográfica ou perspectiva, aplica a transformação da câmera também (gambiarra)
-		//glm::mat4 projMatrix;
-		//glm::mat4 viewMatrix(1.0f);
-		//// matriz da câmera p aplicar
-		//glm::mat4 transform = glm::translate(glm::mat4(1.0f), MainWindow->CameraPos);
-		//transform = glm::rotate(transform, glm::radians(MainWindow->CameraRot.y), { 0.0f, 1.0f, 0.0f });
-		//transform = glm::rotate(transform, glm::radians(MainWindow->CameraRot.x), { 1.0f, 0.0f, 0.0f });
-
-		//if (Renderer3D::UsePerspective) { // aplica perpectiva (usando a criação de matriz de perspectiva)
-		//	projMatrix = glm::perspectiveLH_ZO(glm::radians(60.0f), static_cast<float>(MainWindow->Width)/MainWindow->Height, 0.1f, 100000.0f);
-		//	projMatrix[1][1] *= -1.0f; // arruma o y (n sei pq tá invertido, talvez arrumar pra usar y = 0 ==> topo da tela)
-		//}
-		//else { // não aplica perspectiva
-		//	projMatrix = glm::ortho(
-		//		0.0f, static_cast<float>(MainWindow->Width),
-		//		static_cast<float>(MainWindow->Height), 0.0f,
-		//		10000.0f, -10000.0f
-		//	);
-		//}
-
-		//viewMatrix = glm::inverse(transform);
-		//vertUbo.cameraMatrix = glm::mat4(1.0f); // nem tá usando isso aqui na vdd, poderia remover
-
 		vertUbo.viewProjMatrix = MainCamera->GetViewProjectionMatrix();
 
 		// dados de material
@@ -473,29 +476,6 @@ namespace LE {
 		fragUbo.affectedByLights = mat.AffectedByLights ? 1 : 0;
 		fragUbo.baseColor = glm::vec4(mat.BaseColor, 1.0f);
 		fragUbo.materialProps = glm::vec4(mat.Ambient, mat.Diffuse, mat.Specular, mat.Shininess);
-
-		//fragUbo.ambientLight = glm::vec4(AmbientLight, 1.0f);
-		//fragUbo.lightAlgorithm = static_cast<int>(Renderer3D::LightAlgorithm);
-
-		//if (SceneLights && mat.AffectedByLights) {
-		//	int count = std::min(static_cast<int>(SceneLights->size()), MAX_LIGHTS);
-		//	fragUbo.numLights = count;
-
-		//	for (int i = 0; i < count; i++) {
-		//		MeshLight* light = (*SceneLights)[i];
-
-		//		//float isPoint = (light->GetLightType() != LightType::DirectionalLight) ? 1.0f : 0.0f;
-		//		//fragUbo.lights[i].posAndType = glm::vec4(light->GetTransform().Position, isPoint);
-		//		//fragUbo.lights[i].colorAndMaxDist = glm::vec4(light->GetLightColor() * light->GetLightIntensity(), light->GetMaxDistance());
-		//	}
-		//}
-		//else {
-		//	// caso não for afetado por luz
-		//	fragUbo.numLights = 0;
-		//	fragUbo.ambientLight = glm::vec4(1.0f);
-		//	fragUbo.materialProps = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
-		//	fragUbo.lightAlgorithm = 2;
-		//}
 
 		// binda os valores em vertex shader e fragment shader
 		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &vertUbo, sizeof(VertexUniformData));
@@ -526,26 +506,6 @@ namespace LE {
 
 			SDL_DrawGPUPrimitives(s_RenderPass, sub.VertexCount, 1, sub.FirstVertex, 0);
 		}
-
-
-		// aqui manda o comando pra desenhar
-		// tem que informar a quantia de vértices, quantas instâncias desenhar, o primeiro vértice (provavelmente nunca vai ser != 0) e a primeira instância
-		// Talvez se quiser fazer um objeto q é único mas por algm motivo se repete dezenas de vezes? (partículas???)
-		//SDL_DrawGPUPrimitives(s_RenderPass, mesh->VertexCount, 1, 0, 0);
-		// Desenha cada submesh, porém tem algum problema com a herança do transform nas submeshes
-		// e não faço ideia do porque elas tão com problema... (será q é porque ele atualiza a matriz de transformação, mas )
-		//for (BaseMesh* sm : mesh.GetSubMeshes()) {
-		//	if (sm->GetType() == MeshTypes::Type3D) {
-		//		Mesh& smc = *(static_cast<Mesh*>(sm));
-		//		DrawMeshGPU(smc, commandBuffer, renderPass);
-		//	}
-		//}
-
-		//if (mesh.GetOutline()) {
-		//	// Aqui iria fazer o bind do pipeline de outline e desenhar de novo a mesh
-		//	//SDL_BindGPUGraphicsPipeline(renderPass, WireframePipeline);
-		//	// DrawMeshGPU(mesh, commandBuffer, renderPass);
-		//}
 	}
 
 	void Renderer3D::BeginScene(Camera* camera, const glm::vec3& clearColor, LE::FrameBuffer* target)
@@ -581,36 +541,183 @@ namespace LE {
 			SDL_EndGPURenderPass(s_RenderPass);
 			s_RenderPass = nullptr;
 		}
+		FlushDebugLines();
+		s_CurrentTarget = nullptr;
 	}
 
-	// Atualiza/Redimensiona o vetor de intersecoes (Software)
-	// e o ZBuffer da GPU (Hardware)
-	// o ZBuffer do software é redimensionado na função de WINDOW_RESIZE
-	// do próprio Editor pq as informações do sotware estão lá mesmo
-	// (tem q mudar isso depois inclusive...).
-	// tudo comentado aqui já
+
 	void Renderer3D::UpdateResize() {
-		// Tem que redimensionar as intersecoes também, não fiz um if pra separar entre software e hardware
-		// pq pode acontecer da pessoa aumentar a janela em hardware e trocar pra software
-		// aí crasha td pq o intersecoes teria q ser reatualizado quando troca de renderere e etc... mt chato, só 
-		// deixa atualizar tudo logo de uma vez q n faz mal p ngm... (menos p consumo de ram adlskfhjhksjdfhlakjs)
 
-		// AAAAAAAAAAAA!!!!! AAA!! JESUS
-		//if (MainCamera) MainCamera->OnResize();
+	}
 
-		// OBLITERA O ZBUFFER DA FACE DA TERRA kjahshdkjasdghfjkswdrhfajklshlfgkashjklfhs djklfhasdlk
-		//SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
+	// debug
 
-		// Recria o zbuffer se n fica tudo preto e fudeu o renderer
-		// n vou re-comentar tudo q é isso aqui -> olha lá no Renderer3D::Init()
-		//SDL_GPUTextureCreateInfo depthInfo = {};
-		//depthInfo.type = SDL_GPU_TEXTURETYPE_2D;
-		//depthInfo.width = s_GraphicsContext->GetWindow()->GetWidth();
-		//depthInfo.height = s_GraphicsContext->GetWindow()->GetHeight();
-		//depthInfo.layer_count_or_depth = 1;
-		//depthInfo.num_levels = 1;
-		//depthInfo.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-		//depthInfo.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-		//DepthTexture = SDL_CreateGPUTexture(s_GraphicsContext->GetDevice(), &depthInfo);
+	void Renderer3D::CreateDebugPipeline()
+	{
+		if (!m_DebugVertexShader || !m_DebugFragmentShader) { return; }
+
+		SDL_GPUVertexBufferDescription vbDesc = {};
+		vbDesc.slot = 0;
+		vbDesc.pitch = sizeof(DebugLineVertex);
+		vbDesc.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+
+		SDL_GPUVertexAttribute attrs[2] = {};
+		attrs[0].location = 0;
+		attrs[0].buffer_slot = 0;
+		attrs[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
+		attrs[0].offset = static_cast<Uint32>(offsetof(DebugLineVertex, Position));
+
+		attrs[1].location = 1;
+		attrs[1].buffer_slot = 0;
+		attrs[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
+		attrs[1].offset = static_cast<Uint32>(offsetof(DebugLineVertex, Color));
+
+		SDL_GPUColorTargetDescription colorTargetDesc = {};
+		colorTargetDesc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+		colorTargetDesc.blend_state.enable_blend = true;
+		colorTargetDesc.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+		colorTargetDesc.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+		colorTargetDesc.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+		colorTargetDesc.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+		colorTargetDesc.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+		colorTargetDesc.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+
+		SDL_GPUGraphicsPipelineCreateInfo pipeInfo = {};
+		pipeInfo.vertex_shader = m_DebugVertexShader;
+		pipeInfo.fragment_shader = m_DebugFragmentShader;
+		pipeInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_LINELIST;
+
+		pipeInfo.vertex_input_state.vertex_buffer_descriptions = &vbDesc;
+		pipeInfo.vertex_input_state.num_vertex_buffers = 1;
+		pipeInfo.vertex_input_state.vertex_attributes = attrs;
+		pipeInfo.vertex_input_state.num_vertex_attributes = 2;
+
+		pipeInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+		pipeInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+
+		pipeInfo.depth_stencil_state.enable_depth_test = true;
+		pipeInfo.depth_stencil_state.enable_depth_write = false;
+		pipeInfo.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+
+		pipeInfo.target_info.color_target_descriptions = &colorTargetDesc;
+		pipeInfo.target_info.num_color_targets = 1;
+		pipeInfo.target_info.has_depth_stencil_target = true;
+		pipeInfo.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+
+		s_DebugPipeline = SDL_CreateGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), &pipeInfo);
+		EnsureDebugBufferCapacity(4096);
+	}
+
+	void Renderer3D::EnsureDebugBufferCapacity(size_t vertexCount)
+	{
+		SDL_GPUDevice* device = s_GraphicsContext->GetDevice();
+		if (vertexCount <= s_DebugCapacityVertices) { return; }
+
+		size_t newCapacity = std::max<size_t>(4096, s_DebugCapacityVertices * 2);
+		while (newCapacity < vertexCount) {
+			newCapacity *= 2;
+		}
+
+		if (s_DebugVertexBuffer) SDL_ReleaseGPUBuffer(device, s_DebugVertexBuffer);
+		if (s_DebugTransferBuffer) SDL_ReleaseGPUTransferBuffer(device, s_DebugTransferBuffer);
+
+		const Uint32 byteSize = static_cast<Uint32>(newCapacity * sizeof(DebugLineVertex));
+
+		SDL_GPUBufferCreateInfo vbInfo = {};
+		vbInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+		vbInfo.size = byteSize;
+		s_DebugVertexBuffer = SDL_CreateGPUBuffer(device, &vbInfo);
+
+		SDL_GPUTransferBufferCreateInfo tbInfo = {};
+		tbInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+		tbInfo.size = byteSize;
+		s_DebugTransferBuffer = SDL_CreateGPUTransferBuffer(device, &tbInfo);
+
+		s_DebugCapacityVertices = newCapacity;
+	}
+
+	void Renderer3D::DrawDebugLine(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color)
+	{
+		if (!DebugDrawEnabled) { return; }
+		s_DebugLines.push_back({ from, color });
+		s_DebugLines.push_back({ to, color });
+	}
+
+	void Renderer3D::FlushDebugLines()
+	{
+		if (!DebugDrawEnabled || !s_GraphicsContext || !MainCamera || !s_CurrentTarget || !s_DebugPipeline || s_DebugLines.empty()) {
+			s_DebugLines.clear();
+			return;
+		}
+
+		SDL_GPUDevice* device = s_GraphicsContext->GetDevice();
+		SDL_GPUCommandBuffer* cmdBuf = s_GraphicsContext->GetCommandBuffer();
+		if (!device || !cmdBuf) {
+			s_DebugLines.clear();
+			return;
+		}
+
+		EnsureDebugBufferCapacity(s_DebugLines.size());
+		if (!s_DebugVertexBuffer || !s_DebugTransferBuffer) {
+			s_DebugLines.clear();
+			return;
+		}
+
+		const Uint32 vertexCount = static_cast<Uint32>(s_DebugLines.size());
+		const Uint32 dataSize = vertexCount * sizeof(DebugLineVertex);
+
+		void* mapped = SDL_MapGPUTransferBuffer(device, s_DebugTransferBuffer, true);
+		if (!mapped) {
+			s_DebugLines.clear();
+			return;
+		}
+		std::memcpy(mapped, s_DebugLines.data(), dataSize);
+		SDL_UnmapGPUTransferBuffer(device, s_DebugTransferBuffer);
+
+		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmdBuf);
+		SDL_GPUTransferBufferLocation src = {};
+		src.transfer_buffer = s_DebugTransferBuffer;
+		src.offset = 0;
+
+		SDL_GPUBufferRegion dst = {};
+		dst.buffer = s_DebugVertexBuffer;
+		dst.offset = 0;
+		dst.size = dataSize;
+
+		SDL_UploadToGPUBuffer(copyPass, &src, &dst, true);
+		SDL_EndGPUCopyPass(copyPass);
+
+		SDL_GPUColorTargetInfo colorTarget = {};
+		colorTarget.texture = s_CurrentTarget->GetColorAttachment(0);
+		colorTarget.load_op = SDL_GPU_LOADOP_LOAD;
+		colorTarget.store_op = SDL_GPU_STOREOP_STORE;
+
+		SDL_GPUDepthStencilTargetInfo depthTarget = {};
+		depthTarget.texture = s_CurrentTarget->GetDepthAttachment();
+		depthTarget.load_op = SDL_GPU_LOADOP_LOAD;
+		depthTarget.store_op = SDL_GPU_STOREOP_STORE;
+		depthTarget.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+		depthTarget.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+
+		SDL_GPURenderPass* debugPass = SDL_BeginGPURenderPass(
+			cmdBuf,
+			&colorTarget,
+			1,
+			s_CurrentTarget->GetDepthAttachment() ? &depthTarget : nullptr
+		);
+
+		SDL_BindGPUGraphicsPipeline(debugPass, s_DebugPipeline);
+		glm::mat4 viewProj = MainCamera->GetViewProjectionMatrix();
+		SDL_PushGPUVertexUniformData(cmdBuf, 0, &viewProj, sizeof(glm::mat4));
+
+		SDL_GPUBufferBinding binding = {};
+		binding.buffer = s_DebugVertexBuffer;
+		binding.offset = 0;
+		SDL_BindGPUVertexBuffers(debugPass, 0, &binding, 1);
+
+		SDL_DrawGPUPrimitives(debugPass, vertexCount, 1, 0, 0);
+		SDL_EndGPURenderPass(debugPass);
+
+		s_DebugLines.clear();
 	}
 }

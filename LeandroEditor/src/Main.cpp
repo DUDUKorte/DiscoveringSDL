@@ -1,4 +1,4 @@
-#include <LeandroEditor.h>
+#include <LeandroEngine.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui.h>
 #include <ImGuizmo.h>
@@ -32,7 +32,7 @@ public:
 		m_ControlPanel.SetBeginPlayCallback([this]() {OnBeginPlay(); });
 	}
 
-	void OnUpdate(float ts) override {
+	void OnUpdate(float deltaTime) override {
 		// App Iterate entra aqui
 		
 		// MOUSE:
@@ -45,7 +45,7 @@ public:
 			moveDir += m_Camera->GetRight() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_D) - LE::Input::IsKeyPressed(SDL_SCANCODE_A));
 			moveDir += m_Camera->GetForward() * static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_W) - LE::Input::IsKeyPressed(SDL_SCANCODE_S));
 			moveDir.y += static_cast<float>(LE::Input::IsKeyPressed(SDL_SCANCODE_E) - LE::Input::IsKeyPressed(SDL_SCANCODE_Q));
-			m_Camera->SetPos(m_Camera->GetPos() + moveDir * m_CameraSpeed * ts);
+			m_Camera->SetPos(m_Camera->GetPos() + moveDir * m_CameraSpeed * deltaTime);
 		}
 
 		// atualiza o tamanho do frame buffer se necessario
@@ -59,10 +59,10 @@ public:
 		LE::Renderer3D::BeginScene(m_Camera, m_BgColor, m_ViewportFB);
 		
 		if (m_GameStarted) {
-			m_ActiveScene->OnUpdateRuntime(ts);
+			m_ActiveScene->OnUpdateRuntime(deltaTime);
 		}
 		else {
-			m_ActiveScene->OnUpdateEditor(ts, m_Camera);
+			m_ActiveScene->OnUpdateEditor(deltaTime, m_Camera);
 		}
 
 		LE::Renderer3D::EndScene();
@@ -303,8 +303,12 @@ private:
 	void OnBeginPlay() {
 		if (!m_GameStarted) {
 			m_SelectedEntity = LE::Entity();
+			m_ActiveScene->OnRuntimeStop();
+
 			m_PausedScene = LE::Scene::Copy(m_ActiveScene.get());
 			std::swap(m_ActiveScene, m_PausedScene);
+			
+			m_ActiveScene->OnRuntimeStart();
 			m_GameStarted = true;
 
 			// scripts
@@ -319,9 +323,12 @@ private:
 	}
 	void OnEndPlay() {
 		if (m_GameStarted) {
+			m_ActiveScene->OnRuntimeStop();
 			m_SelectedEntity = LE::Entity();
+
 			std::swap(m_ActiveScene, m_PausedScene);
 			m_GameStarted = false;
+			
 			LE::ScriptEngine::ClearEnvironments();
 			LE::ScriptEngine::SetActiveScene(m_ActiveScene.get());
 		}

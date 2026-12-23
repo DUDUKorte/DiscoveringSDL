@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include "Assets/MeshAsset.h"
+#include "Core/LeandroMath.h"
 
 namespace LE {
 
@@ -23,11 +24,7 @@ namespace LE {
 		TransformComponent(const glm::vec3& position) : Position(position) {}
 
 		glm::mat4 GetTransform() const {
-			glm::mat4 mat = glm::translate(glm::mat4(1.0f), Position);
-			// TODO: Verificar se isso é igual fazer o rotate direto
-			mat = glm::rotate(mat, glm::radians(Rotation.x), { 1.0f, 0.0f, 0.0f });
-			mat = glm::rotate(mat, glm::radians(Rotation.y), { 0.0f, 1.0f, 0.0f });
-			mat = glm::rotate(mat, glm::radians(Rotation.z), { 0.0f, 0.0f, 1.0f });
+			glm::mat4 mat = glm::translate(glm::mat4(1.0f), Position) * glm::mat4_cast(glm::quat(glm::radians(Rotation)));
 			return glm::scale(mat, Scale);
 		}
 	};
@@ -68,7 +65,56 @@ namespace LE {
 		bool TickEnabled = false;
 		bool InputEnabled = false;
 	};
-	 
+
+
+
+	/// <summary>
+	/// PHYSICS RELATED COMPONENTS
+	/// </summary>
+		
+	enum class MotionType {
+		Static = 0,		// chao parede e os krl 
+		Kinematic,		// se move, mas n é afetado pela gravidade (código)
+		Dynamic			// os bglh q voa e cai né
+	};
+
+	struct RigidBodyComponent {
+		MotionType Type = MotionType::Static;
+		float Mass = 1.0f; // kilos
+		float Friction = 0.5f; // 0 é gelo, 1 é tipo borracha
+		float Restitution = 0.0f; // 0 não quica 1 quica mt (láele)
+		float GravityFactor = 1.0f; // me recuso
+		bool LockRotationX = false;
+		bool LockRotationY = false;
+		bool LockRotationZ = false;
+		uint32_t RuntimeBodyId = 0xFFFFFFFF; /// JPH::BodyID::cInvalidBodyID convertido em número
+	};
+
+	struct BoxColliderComponent {
+		glm::vec3 HalfExtends = { 0.5f, 0.5f, 0.5f };
+		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
+		bool IsTrigger = false;
+	};
+
+	struct SphereColliderComponent {
+		float Radius = 5.0f;
+		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
+		bool IsTrigger = false;
+	};
+
+	struct CapsuleColliderComponent {
+		float Radius = 5.0f;
+		float HalfHeight = 10.0f;
+		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
+		bool IsTrigger = false;
+	};
+
+	struct MeshColliderComponent {
+		std::shared_ptr<MeshAsset> Mesh = nullptr;
+		bool IsTrigger = false;
+	};
+
+	// logo logo ficará deprecated huaisdhiasuhdia
 	struct PhysicsComponent {
 		bool SimulatePhysics = false;
 		bool CollisionEnabled = true;
@@ -79,7 +125,12 @@ namespace LE {
 		bool IsColliding() const { return !BB.OutHits.empty(); }
 	};
 
-	// componente usado pra deletar as entidades
+
+
+
+
+
+	// componente usado pra deletar as entidades, deixa isso aqui quieto no canto
 	struct DeleteEntt {
 		bool deleted = false;
 	};
