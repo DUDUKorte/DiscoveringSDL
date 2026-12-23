@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <LeandroEngine.h>
@@ -22,14 +23,18 @@ private:
 	inline void OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity);
 	inline void OnImGuiRenderRigidBodyComponent(LE::Entity& selectedEntity);
 	inline void OnImGuiRenderBoxColliderComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderSphereColliderComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderCapsuleColliderComponent(LE::Entity& selectedEntity);
+	inline void OnImGuiRenderMeshColliderComponent(LE::Entity& selectedEntity);
 
 	// Helpers visuais estilo Hazel / CryEngine
 	template<typename T, typename UIFunction>
 	inline void DrawComponent(const char* name, LE::Entity& entity, bool removable, UIFunction uiFunction);
-	inline static void DrawVec3Control(const char* label, glm::vec3& values, float resetValue = 0.0f, float speed = 0.01f, float columnWidth = 82.0f);
+	inline static bool DrawVec3Control(const char* label, glm::vec3& values, float resetValue = 0.0f, float speed = 0.01f, float columnWidth = 82.0f);
 	inline static bool BeginPropertyTable(const char* id, float labelWidth = 112.0f);
 	inline static void PropertyRowLabel(const char* label);
 	inline static void DrawPathField(const std::string& fullPath);
+	inline static void MarkPhysicsDirty(LE::Entity& entity);
 
 private:
 	LE::Entity m_LastRenamedEntt = LE::Entity();
@@ -100,8 +105,9 @@ inline void InspectorPanel::DrawComponent(const char* name, LE::Entity& entity, 
 	ImGui::PopID();
 }
 
-inline void InspectorPanel::DrawVec3Control(const char* label, glm::vec3& values, float resetValue, float speed, float columnWidth)
+inline bool InspectorPanel::DrawVec3Control(const char* label, glm::vec3& values, float resetValue, float speed, float columnWidth)
 {
+	bool changed = false;
 	ImGui::PushID(label);
 
 	const ImGuiStyle& style = ImGui::GetStyle();
@@ -135,6 +141,7 @@ inline void InspectorPanel::DrawVec3Control(const char* label, glm::vec3& values
 				ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, basePadY));
 				if (ImGui::Button(axisLabel, ImVec2(buttonWidth, lineHeight))) {
 					value = resetValue;
+					changed = true;
 				}
 				ImGui::PopStyleVar();
 				ImGui::PopStyleColor(4);
@@ -142,7 +149,9 @@ inline void InspectorPanel::DrawVec3Control(const char* label, glm::vec3& values
 
 				ImGui::SameLine(0.0f, 0.0f);
 				ImGui::SetNextItemWidth(dragWidth);
-				ImGui::DragFloat(dragId, &value, speed, 0.0f, 0.0f, "%.3f");
+				if (ImGui::DragFloat(dragId, &value, speed, 0.0f, 0.0f, "%.3f")) {
+					changed = true;
+				}
 
 				if (addTrailingGap) {
 					ImGui::SameLine(0.0f, axisSpacing);
@@ -158,6 +167,7 @@ inline void InspectorPanel::DrawVec3Control(const char* label, glm::vec3& values
 	}
 
 	ImGui::PopID();
+	return changed;
 }
 
 inline bool InspectorPanel::BeginPropertyTable(const char* id, float labelWidth)
@@ -187,6 +197,13 @@ inline void InspectorPanel::DrawPathField(const std::string& fullPath)
 	ImGui::TextUnformatted(displayName.c_str());
 	if (!fullPath.empty()) {
 		ImGui::SetItemTooltip("%s", fullPath.c_str());
+	}
+}
+
+inline void InspectorPanel::MarkPhysicsDirty(LE::Entity& entity)
+{
+	if (entity && entity.GetScene()) {
+		entity.GetScene()->MarkPhysicsDirty(entity);
 	}
 }
 
@@ -260,6 +277,18 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 		OnImGuiRenderBoxColliderComponent(selectedEntity);
 		});
 
+	DrawComponent<LE::SphereColliderComponent>("Sphere Collider", selectedEntity, true, [&]() {
+		OnImGuiRenderSphereColliderComponent(selectedEntity);
+		});
+
+	DrawComponent<LE::CapsuleColliderComponent>("Capsule Collider", selectedEntity, true, [&]() {
+		OnImGuiRenderCapsuleColliderComponent(selectedEntity);
+		});
+
+	DrawComponent<LE::MeshColliderComponent>("Mesh Collider", selectedEntity, true, [&]() {
+		OnImGuiRenderMeshColliderComponent(selectedEntity);
+		});
+
 	// Botão único "+ Add Component" com popup limpo
 	ImGui::Separator();
 	ImGui::Spacing();
@@ -286,18 +315,12 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 					selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/sphere.glb";
 					selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/sphere.glb");
 					selectedEntity.GetComponent<LE::TransformComponent>().Scale = { 0.5f, 0.5f, 0.5f };
+					MarkPhysicsDirty(selectedEntity);
 				}
 				else {
 					selectedEntity.GetComponent<LE::MeshComponent>().ObjPath = "./Assets/cube.glb";
 					selectedEntity.GetComponent<LE::MeshComponent>().RawMesh = LE::AssetManager::LoadMesh("./Assets/cube.glb");
 				}
-
-				/*if (selectedEntity.HasComponent<LE::PhysicsComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
-					LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
-					LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
-					physComp.BB.localMin = meshComp.RawMesh->LocalMin;
-					physComp.BB.localMax = meshComp.RawMesh->LocalMax;
-				}*/
 				ImGui::CloseCurrentPopup();
 			}
 		}
@@ -326,20 +349,26 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 			anyAvailable = true;
 			if (ImGui::MenuItem("Physics")) {
 				selectedEntity.AddComponent<LE::PhysicsComponent>();
-				LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
-				/*if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
-					LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
-					physComp.BB.localMin = meshComp.RawMesh->LocalMin;
-					physComp.BB.localMax = meshComp.RawMesh->LocalMax;
-				}*/
 				ImGui::CloseCurrentPopup();
 			}
+		}
+
+		const bool anyPhysicsAvailable =
+			!selectedEntity.HasComponent<LE::RigidBodyComponent>() ||
+			!selectedEntity.HasComponent<LE::BoxColliderComponent>() ||
+			!selectedEntity.HasComponent<LE::SphereColliderComponent>() ||
+			!selectedEntity.HasComponent<LE::CapsuleColliderComponent>() ||
+			!selectedEntity.HasComponent<LE::MeshColliderComponent>();
+
+		if (anyPhysicsAvailable && anyAvailable) {
+			ImGui::Separator();
 		}
 
 		if (!selectedEntity.HasComponent<LE::RigidBodyComponent>()) {
 			anyAvailable = true;
 			if (ImGui::MenuItem("Rigid Body")) {
 				selectedEntity.AddComponent<LE::RigidBodyComponent>();
+				MarkPhysicsDirty(selectedEntity);
 				ImGui::CloseCurrentPopup();
 			}
 		}
@@ -353,6 +382,57 @@ void InspectorPanel::OnImGuiRenderComponents(LE::Entity& selectedEntity)
 					boxComp.HalfExtends = glm::max((rawMesh->LocalMax - rawMesh->LocalMin) * 0.5f, glm::vec3(0.01f));
 					boxComp.Offset = (rawMesh->LocalMax + rawMesh->LocalMin) * 0.5f;
 				}
+				MarkPhysicsDirty(selectedEntity);
+				ImGui::CloseCurrentPopup();
+			}
+		}
+
+		if (!selectedEntity.HasComponent<LE::SphereColliderComponent>()) {
+			anyAvailable = true;
+			if (ImGui::MenuItem("Sphere Collider")) {
+				auto& sphereComp = selectedEntity.AddComponent<LE::SphereColliderComponent>();
+				if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+					const auto& rawMesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+					const glm::vec3 halfExtents = (rawMesh->LocalMax - rawMesh->LocalMin) * 0.5f;
+					sphereComp.Radius = std::max({ halfExtents.x, halfExtents.y, halfExtents.z, 0.01f });
+					sphereComp.Offset = (rawMesh->LocalMax + rawMesh->LocalMin) * 0.5f;
+				}
+				else {
+					sphereComp.Radius = 0.5f;
+				}
+				MarkPhysicsDirty(selectedEntity);
+				ImGui::CloseCurrentPopup();
+			}
+		}
+
+		if (!selectedEntity.HasComponent<LE::CapsuleColliderComponent>()) {
+			anyAvailable = true;
+			if (ImGui::MenuItem("Capsule Collider")) {
+				auto& capComp = selectedEntity.AddComponent<LE::CapsuleColliderComponent>();
+				if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+					const auto& rawMesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+					const glm::vec3 halfExtents = (rawMesh->LocalMax - rawMesh->LocalMin) * 0.5f;
+					capComp.Radius = std::max({ halfExtents.x, halfExtents.z, 0.01f });
+					capComp.HalfHeight = std::max(halfExtents.y - capComp.Radius, 0.01f);
+					capComp.Offset = (rawMesh->LocalMax + rawMesh->LocalMin) * 0.5f;
+				}
+				else {
+					capComp.Radius = 0.5f;
+					capComp.HalfHeight = 0.5f;
+				}
+				MarkPhysicsDirty(selectedEntity);
+				ImGui::CloseCurrentPopup();
+			}
+		}
+
+		if (!selectedEntity.HasComponent<LE::MeshColliderComponent>()) {
+			anyAvailable = true;
+			if (ImGui::MenuItem("Mesh Collider")) {
+				auto& meshCol = selectedEntity.AddComponent<LE::MeshColliderComponent>();
+				if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+					meshCol.Mesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+				}
+				MarkPhysicsDirty(selectedEntity);
 				ImGui::CloseCurrentPopup();
 			}
 		}
@@ -370,7 +450,9 @@ void InspectorPanel::OnImGuiRenderTranformComponent(LE::Entity& selectedEntity)
 	LE::TransformComponent& transComp = selectedEntity.GetComponent<LE::TransformComponent>();
 	DrawVec3Control("Position", transComp.Position, 0.0f, 0.05f);
 	DrawVec3Control("Rotation", transComp.Rotation, 0.0f, 0.25f);
-	DrawVec3Control("Scale", transComp.Scale, 1.0f, 0.05f);
+	if (DrawVec3Control("Scale", transComp.Scale, 1.0f, 0.05f)) {
+		MarkPhysicsDirty(selectedEntity);
+	}
 }
 
 void InspectorPanel::OnImGuiRenderMaterialComponent(LE::Entity& selectedEntity)
@@ -530,7 +612,6 @@ void InspectorPanel::OnImGuiRenderMaterialComponent(LE::Entity& selectedEntity)
 	ImGui::PopStyleVar();
 }
 
-
 void InspectorPanel::OnImGuiRenderMeshComponent(LE::Entity& selectedEntity)
 {
 	LE::MeshComponent& meshComp = selectedEntity.GetComponent<LE::MeshComponent>();
@@ -547,38 +628,12 @@ void InspectorPanel::OnImGuiRenderMeshComponent(LE::Entity& selectedEntity)
 		ImGui::EndTable();
 	}
 
-	//if (meshComp.RawMesh->SubMeshes.size() > 1) {
-	//	if (ImGui::BeginChild("Textures")) {
-	//		ImVec2 avail = ImGui::GetContentRegionAvail();
-	//		for (size_t i = 0; i < meshComp.RawMesh->SubMeshes.size(); i++) {
-	//			std::string texName = "Texture" + std::to_string(i);
-	//			if (ImGui::BeginChild(texName.c_str(), { avail.x, 50.0f })) {
-	//				ImGui::Image((ImTextureRef)meshComp.RawMesh->SubMeshes[i].Texture->GPUTexture, { 50.0f, 50.0f });
-	//				ImGui::SameLine();
-	//				ImGui::Text(std::string("Texture " + std::to_string(i)).c_str());
-	//				ImGui::SameLine();
-	//				if (ImGui::Button("Change Texture")) {
-	//					LE_INFO("Should change texture: " + std::to_string(i));
-	//				}
-	//			}
-	//			ImGui::EndChild();
-	//		}
-	//	}
-	//	ImGui::EndChild();
-	//}
-
 	ImGui::Spacing();
 	if (ImGui::Button("Import Model", ImVec2(-FLT_MIN, 0.0f))) {
 		std::string path = LE::AssetManager::OpenObjFileDialog();
 		if (!path.empty()) {
 			meshComp.RawMesh = LE::AssetManager::LoadMesh(path);
 			meshComp.ObjPath = path;
-
-			/*if (selectedEntity.HasComponent<LE::PhysicsComponent>() && meshComp.RawMesh) {
-				LE::PhysicsComponent& physComp = selectedEntity.GetComponent<LE::PhysicsComponent>();
-				physComp.BB.localMin = meshComp.RawMesh->LocalMin;
-				physComp.BB.localMax = meshComp.RawMesh->LocalMax;
-			}*/
 		}
 	}
 }
@@ -659,6 +714,7 @@ void InspectorPanel::OnImGuiRenderPhysicsComponent(LE::Entity& selectedEntity)
 void InspectorPanel::OnImGuiRenderRigidBodyComponent(LE::Entity& selectedEntity)
 {
 	LE::RigidBodyComponent& rbComp = selectedEntity.GetComponent<LE::RigidBodyComponent>();
+	bool changed = false;
 
 	if (BeginPropertyTable("RigidBodyTable", 118.0f)) {
 		PropertyRowLabel("Motion Type");
@@ -666,27 +722,37 @@ void InspectorPanel::OnImGuiRenderRigidBodyComponent(LE::Entity& selectedEntity)
 		int currentType = static_cast<int>(rbComp.Type);
 		if (ImGui::Combo("##MotionType", &currentType, motionTypes, IM_ARRAYSIZE(motionTypes))) {
 			rbComp.Type = static_cast<LE::MotionType>(currentType);
+			changed = true;
 		}
 
 		PropertyRowLabel("Friction");
-		ImGui::SliderFloat("##Friction", &rbComp.Friction, 0.0f, 1.0f, "%.2f");
+		if (ImGui::SliderFloat("##Friction", &rbComp.Friction, 0.0f, 1.0f, "%.2f")) {
+			changed = true;
+		}
 
 		PropertyRowLabel("Restitution");
-		ImGui::SliderFloat("##Restitution", &rbComp.Restitution, 0.0f, 1.0f, "%.2f");
+		if (ImGui::SliderFloat("##Restitution", &rbComp.Restitution, 0.0f, 1.0f, "%.2f")) {
+			changed = true;
+		}
 
 		if (rbComp.Type == LE::MotionType::Dynamic) {
 			PropertyRowLabel("Mass (kg)");
-			ImGui::DragFloat("##Mass", &rbComp.Mass, 0.1f, 0.001f, 10000.0f, "%.2f");
+			if (ImGui::DragFloat("##Mass", &rbComp.Mass, 0.1f, 0.001f, 10000.0f, "%.2f")) {
+				rbComp.Mass = std::max(rbComp.Mass, 0.001f);
+				changed = true;
+			}
 
 			PropertyRowLabel("Gravity Factor");
-			ImGui::DragFloat("##GravityFactor", &rbComp.GravityFactor, 0.05f, -10.0f, 10.0f, "%.2f");
+			if (ImGui::DragFloat("##GravityFactor", &rbComp.GravityFactor, 0.05f, -10.0f, 10.0f, "%.2f")) {
+				changed = true;
+			}
 
 			PropertyRowLabel("Lock Rotation");
-			ImGui::Checkbox("X##LockRotX", &rbComp.LockRotationX);
+			if (ImGui::Checkbox("X##LockRotX", &rbComp.LockRotationX)) changed = true;
 			ImGui::SameLine();
-			ImGui::Checkbox("Y##LockRotY", &rbComp.LockRotationY);
+			if (ImGui::Checkbox("Y##LockRotY", &rbComp.LockRotationY)) changed = true;
 			ImGui::SameLine();
-			ImGui::Checkbox("Z##LockRotZ", &rbComp.LockRotationZ);
+			if (ImGui::Checkbox("Z##LockRotZ", &rbComp.LockRotationZ)) changed = true;
 		}
 
 		if (rbComp.RuntimeBodyId != 0xFFFFFFFF) {
@@ -697,30 +763,190 @@ void InspectorPanel::OnImGuiRenderRigidBodyComponent(LE::Entity& selectedEntity)
 
 		ImGui::EndTable();
 	}
+
+	if (changed) {
+		MarkPhysicsDirty(selectedEntity);
+	}
 }
 
 void InspectorPanel::OnImGuiRenderBoxColliderComponent(LE::Entity& selectedEntity)
 {
 	LE::BoxColliderComponent& boxComp = selectedEntity.GetComponent<LE::BoxColliderComponent>();
+	bool changed = false;
 
-	DrawVec3Control("Half Extends", boxComp.HalfExtends, 0.5f, 0.02f, 96.0f);
-	boxComp.HalfExtends = glm::max(boxComp.HalfExtends, glm::vec3(0.01f));
+	if (DrawVec3Control("Half Extends", boxComp.HalfExtends, 0.5f, 0.02f, 96.0f)) {
+		boxComp.HalfExtends = glm::max(boxComp.HalfExtends, glm::vec3(0.01f));
+		changed = true;
+	}
 
-	DrawVec3Control("Offset", boxComp.Offset, 0.0f, 0.02f, 96.0f);
+	if (DrawVec3Control("Offset", boxComp.Offset, 0.0f, 0.02f, 96.0f)) {
+		changed = true;
+	}
 
 	if (BeginPropertyTable("BoxColliderTable", 96.0f)) {
 		PropertyRowLabel("Is Trigger");
-		ImGui::Checkbox("##IsTrigger", &boxComp.IsTrigger);
+		if (ImGui::Checkbox("##IsTrigger", &boxComp.IsTrigger)) {
+			changed = true;
+		}
 
 		ImGui::EndTable();
 	}
 
 	if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
 		ImGui::Spacing();
-		if (ImGui::Button("Fit to Mesh", ImVec2(-FLT_MIN, 0.0f))) {
+		if (ImGui::Button("Fit to Mesh##Box", ImVec2(-FLT_MIN, 0.0f))) {
 			const auto& rawMesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
 			boxComp.HalfExtends = glm::max((rawMesh->LocalMax - rawMesh->LocalMin) * 0.5f, glm::vec3(0.01f));
 			boxComp.Offset = (rawMesh->LocalMax + rawMesh->LocalMin) * 0.5f;
+			changed = true;
 		}
+	}
+
+	if (changed) {
+		MarkPhysicsDirty(selectedEntity);
+	}
+}
+
+void InspectorPanel::OnImGuiRenderSphereColliderComponent(LE::Entity& selectedEntity)
+{
+	LE::SphereColliderComponent& sphereComp = selectedEntity.GetComponent<LE::SphereColliderComponent>();
+	bool changed = false;
+
+	if (BeginPropertyTable("SphereColliderTable", 96.0f)) {
+		PropertyRowLabel("Radius");
+		if (ImGui::DragFloat("##Radius", &sphereComp.Radius, 0.02f, 0.01f, 1000.0f, "%.3f")) {
+			sphereComp.Radius = std::max(sphereComp.Radius, 0.01f);
+			changed = true;
+		}
+
+		ImGui::EndTable();
+	}
+
+	if (DrawVec3Control("Offset", sphereComp.Offset, 0.0f, 0.02f, 96.0f)) {
+		changed = true;
+	}
+
+	if (BeginPropertyTable("SphereColliderFlags", 96.0f)) {
+		PropertyRowLabel("Is Trigger");
+		if (ImGui::Checkbox("##IsTrigger", &sphereComp.IsTrigger)) {
+			changed = true;
+		}
+
+		ImGui::EndTable();
+	}
+
+	if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+		ImGui::Spacing();
+		if (ImGui::Button("Fit to Mesh##Sphere", ImVec2(-FLT_MIN, 0.0f))) {
+			const auto& rawMesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+			const glm::vec3 halfExtents = (rawMesh->LocalMax - rawMesh->LocalMin) * 0.5f;
+			sphereComp.Radius = std::max({ halfExtents.x, halfExtents.y, halfExtents.z, 0.01f });
+			sphereComp.Offset = (rawMesh->LocalMax + rawMesh->LocalMin) * 0.5f;
+			changed = true;
+		}
+	}
+
+	if (changed) {
+		MarkPhysicsDirty(selectedEntity);
+	}
+}
+
+void InspectorPanel::OnImGuiRenderCapsuleColliderComponent(LE::Entity& selectedEntity)
+{
+	LE::CapsuleColliderComponent& capComp = selectedEntity.GetComponent<LE::CapsuleColliderComponent>();
+	bool changed = false;
+
+	if (BeginPropertyTable("CapsuleColliderTable", 96.0f)) {
+		PropertyRowLabel("Radius");
+		if (ImGui::DragFloat("##Radius", &capComp.Radius, 0.02f, 0.01f, 1000.0f, "%.3f")) {
+			capComp.Radius = std::max(capComp.Radius, 0.01f);
+			changed = true;
+		}
+
+		PropertyRowLabel("Half Height");
+		if (ImGui::DragFloat("##HalfHeight", &capComp.HalfHeight, 0.02f, 0.01f, 1000.0f, "%.3f")) {
+			capComp.HalfHeight = std::max(capComp.HalfHeight, 0.01f);
+			changed = true;
+		}
+
+		ImGui::EndTable();
+	}
+
+	if (DrawVec3Control("Offset", capComp.Offset, 0.0f, 0.02f, 96.0f)) {
+		changed = true;
+	}
+
+	if (BeginPropertyTable("CapsuleColliderFlags", 96.0f)) {
+		PropertyRowLabel("Is Trigger");
+		if (ImGui::Checkbox("##IsTrigger", &capComp.IsTrigger)) {
+			changed = true;
+		}
+
+		ImGui::EndTable();
+	}
+
+	if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+		ImGui::Spacing();
+		if (ImGui::Button("Fit to Mesh##Capsule", ImVec2(-FLT_MIN, 0.0f))) {
+			const auto& rawMesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+			const glm::vec3 halfExtents = (rawMesh->LocalMax - rawMesh->LocalMin) * 0.5f;
+			capComp.Radius = std::max({ halfExtents.x, halfExtents.z, 0.01f });
+			capComp.HalfHeight = std::max(halfExtents.y - capComp.Radius, 0.01f);
+			capComp.Offset = (rawMesh->LocalMax + rawMesh->LocalMin) * 0.5f;
+			changed = true;
+		}
+	}
+
+	if (changed) {
+		MarkPhysicsDirty(selectedEntity);
+	}
+}
+
+void InspectorPanel::OnImGuiRenderMeshColliderComponent(LE::Entity& selectedEntity)
+{
+	LE::MeshColliderComponent& meshCol = selectedEntity.GetComponent<LE::MeshColliderComponent>();
+	bool changed = false;
+
+	if (BeginPropertyTable("MeshColliderTable", 96.0f)) {
+		PropertyRowLabel("Mesh");
+		ImGui::AlignTextToFramePadding();
+		if (meshCol.Mesh) {
+			if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh == meshCol.Mesh) {
+				DrawPathField(selectedEntity.GetComponent<LE::MeshComponent>().ObjPath);
+			}
+			else {
+				ImGui::Text("Custom (%u verts)", meshCol.Mesh->VertexCount);
+			}
+		}
+		else {
+			ImGui::TextDisabled("None");
+		}
+
+		PropertyRowLabel("Is Trigger");
+		if (ImGui::Checkbox("##IsTrigger", &meshCol.IsTrigger)) {
+			changed = true;
+		}
+
+		ImGui::EndTable();
+	}
+
+	ImGui::Spacing();
+	if (selectedEntity.HasComponent<LE::MeshComponent>() && selectedEntity.GetComponent<LE::MeshComponent>().RawMesh) {
+		if (ImGui::Button("Use Entity Mesh", ImVec2(-FLT_MIN, 0.0f))) {
+			meshCol.Mesh = selectedEntity.GetComponent<LE::MeshComponent>().RawMesh;
+			changed = true;
+		}
+	}
+
+	if (ImGui::Button("Import Collision Mesh", ImVec2(-FLT_MIN, 0.0f))) {
+		std::string path = LE::AssetManager::OpenObjFileDialog();
+		if (!path.empty()) {
+			meshCol.Mesh = LE::AssetManager::LoadMesh(path);
+			changed = true;
+		}
+	}
+
+	if (changed) {
+		MarkPhysicsDirty(selectedEntity);
 	}
 }

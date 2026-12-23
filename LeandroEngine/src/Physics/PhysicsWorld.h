@@ -25,7 +25,10 @@ namespace LE {
 		bool HasBody(uint32_t entityID) const;
 		void GetBodyTransform(uint32_t entityID, glm::vec3& outPosition, glm::quat& outRotation) const;
 		void SetBodyTransform(uint32_t entityID, glm::vec3& inPosition, glm::quat& inRotation) const;
-		uint32_t CreateBoxBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData = 0);
+		void CreateBoxBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData = 0);
+		void CreateSphereBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const SphereColliderComponent& collider, uint64_t userData = 0);
+		void CreateCapsuleBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const CapsuleColliderComponent& collider, uint64_t userData = 0);
+		void CreateMeshBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const MeshColliderComponent& collider, uint64_t userData = 0);
 
 		//debug
 		static void ShutdownDebugRenderer();

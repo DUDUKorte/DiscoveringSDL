@@ -7,16 +7,26 @@
 #include <algorithm>
 #include <string_view>
 
+// JOLT INCLUDES
 #include <Jolt/Jolt.h>
+
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
+
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/AllowedDOFs.h>
+
 #include <Jolt/Geometry/AABox.h>
 
 #ifdef JPH_DEBUG_RENDERER
@@ -122,6 +132,93 @@ namespace LE {
 		JPH::PhysicsSystem PhysicsSystem;
 		std::unordered_map<uint32_t, JPH::BodyID> EntityBodies;
 		float Accumulator = 0.0f;
+
+		// metodos internos
+		JPH::ShapeRefC WrapWithOffset(JPH::ShapeRefC shape, const glm::vec3& offset, const glm::vec3& scale) {
+			if (!shape || glm::length(offset) <= 0.0001f) { return shape; }
+			glm::vec3 scaledOffset = offset * scale;
+			return new JPH::RotatedTranslatedShape(JPH::Vec3(scaledOffset.x, scaledOffset.y, scaledOffset.z), JPH::Quat::sIdentity(), shape.GetPtr());
+		}
+
+		void DestroyBody(uint32_t entityID) {
+			auto it = EntityBodies.find(entityID);
+			if (it == EntityBodies.end()) { return; }
+
+			JPH::BodyInterface& bodyInterface = PhysicsSystem.GetBodyInterface();
+			if (bodyInterface.IsAdded(it->second)) {
+				bodyInterface.RemoveBody(it->second);
+				bodyInterface.DestroyBody(it->second);
+				EntityBodies.erase(it);
+			}
+		}
+
+		void CreateBody(uint32_t entityID, JPH::ShapeRefC shape, const glm::vec3& position, const glm::quat& rotation, const RigidBodyComponent& rigidbody, bool isTrigger) {
+			if (!shape) { return; }
+			DestroyBody(entityID);
+
+			// converter o motion type
+			JPH::EMotionType motionType = JPH::EMotionType::Static;
+			JPH::ObjectLayer objectLayer = Layers::NON_MOVING;
+			JPH::EActivation activation = JPH::EActivation::DontActivate;
+			switch (rigidbody.Type) {
+			case LE::MotionType::Static:
+				motionType = JPH::EMotionType::Static;
+				objectLayer = Layers::NON_MOVING;
+				activation = JPH::EActivation::DontActivate;
+				break;
+			case LE::MotionType::Kinematic:
+				motionType = JPH::EMotionType::Kinematic;
+				objectLayer = Layers::MOVING;
+				activation = JPH::EActivation::Activate;
+				break;
+			case LE::MotionType::Dynamic:
+				motionType = JPH::EMotionType::Dynamic;
+				objectLayer = Layers::MOVING;
+				activation = JPH::EActivation::Activate;
+				break;
+			}
+
+			// converter posição e rotação
+			JPH::RVec3 joltPos(position.x, position.y, position.z);
+			JPH::Quat joltRot(rotation.x, rotation.y, rotation.z, rotation.w);
+			joltRot = joltRot.Normalized();
+
+			// criar as settings
+			JPH::BodyCreationSettings settings(shape.GetPtr(), joltPos, joltRot, motionType, objectLayer);
+			settings.mFriction = rigidbody.Friction;
+			settings.mRestitution = rigidbody.Restitution;
+			settings.mGravityFactor = rigidbody.GravityFactor;
+			settings.mIsSensor = isTrigger;
+
+			if (rigidbody.Type == LE::MotionType::Dynamic) {
+				settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+				settings.mMassPropertiesOverride.mMass = std::max(rigidbody.Mass, 0.001f);
+
+				settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
+
+				JPH::EAllowedDOFs dofs = JPH::EAllowedDOFs::TranslationX | JPH::EAllowedDOFs::TranslationY | JPH::EAllowedDOFs::TranslationZ;
+				if (!rigidbody.LockRotationX) {
+					dofs = dofs | JPH::EAllowedDOFs::RotationX;
+				}
+				if (!rigidbody.LockRotationY) {
+					dofs = dofs | JPH::EAllowedDOFs::RotationY;
+				}
+				if (!rigidbody.LockRotationZ) {
+					dofs = dofs | JPH::EAllowedDOFs::RotationZ;
+				}
+				settings.mAllowedDOFs = dofs;
+			}
+
+			// finalmente criar o bglh
+			JPH::BodyInterface& bodyInterface = PhysicsSystem.GetBodyInterface();
+			JPH::BodyID bodyId = bodyInterface.CreateAndAddBody(settings, activation);
+			EntityBodies.insert({ entityID, bodyId });
+
+			if (!bodyId.IsInvalid()) {
+				EntityBodies[entityID] = bodyId;
+			}
+		}
+
 	};
 
 #ifdef JPH_DEBUG_RENDERER
@@ -206,7 +303,7 @@ namespace LE {
 #endif
 	}
 
-	uint32_t PhysicsWorld::CreateBoxBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData /*= 0*/)
+	void PhysicsWorld::CreateBoxBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData /*= 0*/)
 	{
 		// criar p shape inicial
 		glm::vec3 scaledHalf = collider.HalfExtends * glm::abs(scale);
@@ -216,90 +313,42 @@ namespace LE {
 		float convexRadius = std::min(0.05f, minAxis * 0.5f);
 
 		JPH::ShapeRefC shape = new JPH::BoxShape(JPH::Vec3(scaledHalf.x, scaledHalf.y, scaledHalf.z), convexRadius);
-		if (glm::length(collider.Offset) > 0.0001f) {
-			glm::vec3 scaledOffset = collider.Offset * scale;
-			shape = new JPH::RotatedTranslatedShape(JPH::Vec3(scaledOffset.x, scaledOffset.y, scaledOffset.z), JPH::Quat(JPH::Quat::sIdentity()), shape.GetPtr());
-		}
+		shape = m_Impl->WrapWithOffset(shape, collider.Offset, scale);
+		m_Impl->CreateBody(entityID, shape, position, rotation, rigidBody, collider.IsTrigger);
+	}
 
-		// converter o motion type
-		JPH::EMotionType motionType = JPH::EMotionType::Static;
-		JPH::ObjectLayer objectLayer = Layers::NON_MOVING;
-		JPH::EActivation activation = JPH::EActivation::DontActivate;
-		switch (rigidBody.Type) {
-			case LE::MotionType::Static:
-				motionType = JPH::EMotionType::Static;
-				objectLayer = Layers::NON_MOVING;
-				activation = JPH::EActivation::DontActivate;
-				break;
-			case LE::MotionType::Kinematic:
-				motionType = JPH::EMotionType::Kinematic;
-				objectLayer = Layers::MOVING;
-				activation = JPH::EActivation::Activate;
-				break;
-			case LE::MotionType::Dynamic:
-				motionType = JPH::EMotionType::Dynamic;
-				objectLayer = Layers::MOVING;
-				activation = JPH::EActivation::Activate;
-				break;
-		}
+	void PhysicsWorld::CreateSphereBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const SphereColliderComponent& collider, uint64_t userData /*= 0*/)
+	{
+		// criar p shape inicial
+		float maxScale = std::max({ glm::abs(scale.x), glm::abs(scale.y), glm::abs(scale.z), glm::abs(scale.z) });
+		float radius = std::max(collider.Radius * maxScale, 0.01f);
 
-		// converter posição e rotação
-		JPH::RVec3 joltPos(position.x, position.y, position.z);
-		JPH::Quat joltRot(rotation.x, rotation.y, rotation.z, rotation.w);
-		joltRot = joltRot.Normalized();
+		JPH::ShapeRefC shape = new JPH::SphereShape(radius);
+		shape = m_Impl->WrapWithOffset(shape, collider.Offset, scale);
+		m_Impl->CreateBody(entityID, shape, position, rotation, rigidBody, collider.IsTrigger);
+	}
 
-		// criar as settings
-		JPH::BodyCreationSettings settings(shape.GetPtr(), joltPos, joltRot, motionType, objectLayer);
-		settings.mFriction = rigidBody.Friction;
-		settings.mRestitution = rigidBody.Restitution;
-		settings.mGravityFactor = rigidBody.GravityFactor;
-		settings.mIsSensor = collider.IsTrigger;
-		settings.mUserData = userData;
+	void PhysicsWorld::CreateCapsuleBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const CapsuleColliderComponent& collider, uint64_t userData /*= 0*/)
+	{
+		// criar p shape inicial
+		float radiusScale = std::max(std::abs(scale.x), std::abs(scale.z));
+		float radius = std::max(collider.Radius * radiusScale, 0.01f);
+		float halfHeight = std::max(collider.HalfHeight * std::abs(scale.y), 0.01f);
 
-		if (rigidBody.Type == LE::MotionType::Dynamic) {
-			settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-			settings.mMassPropertiesOverride.mMass = std::max(rigidBody.Mass, 0.001f);
-			
-			settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
+		JPH::ShapeRefC shape = new JPH::CapsuleShape(halfHeight, radius);
+		shape = m_Impl->WrapWithOffset(shape, collider.Offset, scale);
+		m_Impl->CreateBody(entityID, shape, position, rotation, rigidBody, collider.IsTrigger);
+	}
 
-			JPH::EAllowedDOFs dofs = JPH::EAllowedDOFs::TranslationX | JPH::EAllowedDOFs::TranslationY | JPH::EAllowedDOFs::TranslationZ;
-			if (!rigidBody.LockRotationX) {
-				dofs = dofs | JPH::EAllowedDOFs::RotationX;
-			}
-			if (!rigidBody.LockRotationY) {
-				dofs = dofs | JPH::EAllowedDOFs::RotationY;
-			}
-			if (!rigidBody.LockRotationZ) {
-				dofs = dofs | JPH::EAllowedDOFs::RotationZ;
-			}
-			settings.mAllowedDOFs = dofs;
-		}
+	void PhysicsWorld::CreateMeshBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const MeshColliderComponent& collider, uint64_t userData /*= 0*/)
+	{
 
-		// finalmente criar o bglh
-		JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
-		JPH::BodyID bodyId = bodyInterface.CreateAndAddBody(settings, activation);
-		m_Impl->EntityBodies.insert({ entityID, bodyId });
-
-		return bodyId.GetIndexAndSequenceNumber();
 	}
 
 	void PhysicsWorld::DestroyBody(uint32_t entityID)
 	{
 		if (!m_Impl) { return; }
-		
-		auto it = m_Impl->EntityBodies.find(entityID);
-		if (it == m_Impl->EntityBodies.end()) { return; }
-
-		
-		JPH::BodyID bodyId = it->second;
-		JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
-		if (!bodyInterface.IsAdded(it->second)) { return; }
-
-		if (bodyInterface.IsAdded(bodyId)) {
-			bodyInterface.RemoveBody(bodyId);
-			bodyInterface.DestroyBody(bodyId);
-			m_Impl->EntityBodies.erase(entityID);
-		}
+		m_Impl->DestroyBody(entityID);
 	}
 
 	bool PhysicsWorld::IsBodyActive(uint32_t entityID) const

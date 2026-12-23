@@ -72,10 +72,15 @@ namespace LE {
 		if (m_Registry.all_of<BoxColliderComponent>(entity)) {
 			m_PhysicsWorld->CreateBoxBody(id, t.Position, rot, t.Scale, rb, m_Registry.get<BoxColliderComponent>(entity));
 		}
-		// Próximos colliders entram direto aqui com else if:
-		// else if (m_Registry.all_of<SphereColliderComponent>(entity)) { ... }
-		// else if (m_Registry.all_of<CapsuleColliderComponent>(entity)) { ... }
-		// else if (m_Registry.all_of<MeshColliderComponent>(entity)) { ... }
+		else if (m_Registry.all_of<SphereColliderComponent>(entity)) {
+			m_PhysicsWorld->CreateSphereBody(id, t.Position, rot, t.Scale, rb, m_Registry.get<SphereColliderComponent>(entity));
+		}
+		else if (m_Registry.all_of<CapsuleColliderComponent>(entity)) {
+			m_PhysicsWorld->CreateCapsuleBody(id, t.Position, rot, t.Scale, rb, m_Registry.get<CapsuleColliderComponent>(entity));
+		}
+		else if (m_Registry.all_of<MeshColliderComponent>(entity)) {
+			m_PhysicsWorld->CreateMeshBody(id, t.Position, rot, t.Scale, rb, m_Registry.get<MeshColliderComponent>(entity));
+		}
 	}
 
 	void Scene::FlushDirtyPhysicsEntities()
@@ -114,6 +119,9 @@ namespace LE {
 		CopyEnttComponent<PhysicsComponent>(entity, newEntity);
 		CopyEnttComponent<RigidBodyComponent>(entity, newEntity);
 		CopyEnttComponent<BoxColliderComponent>(entity, newEntity);
+		CopyEnttComponent<SphereColliderComponent>(entity, newEntity);
+		CopyEnttComponent<CapsuleColliderComponent>(entity, newEntity);
+		CopyEnttComponent<MeshColliderComponent>(entity, newEntity);
 		return newEntity;
 	}
 
@@ -291,6 +299,9 @@ namespace LE {
 		CopyComponent<PhysicsComponent>(dstRegistry, srcRegistry, enttMap);
 		CopyComponent<RigidBodyComponent>(dstRegistry, srcRegistry, enttMap);
 		CopyComponent<BoxColliderComponent>(dstRegistry, srcRegistry, enttMap);
+		CopyComponent<SphereColliderComponent>(dstRegistry, srcRegistry, enttMap);
+		CopyComponent<CapsuleColliderComponent>(dstRegistry, srcRegistry, enttMap);
+		CopyComponent<MeshColliderComponent>(dstRegistry, srcRegistry, enttMap);
 
 		// 3. Limpa hits da cena original para não carregar IDs de entidades da outra cena
 		for (auto [id, physComp] : dstRegistry.view<PhysicsComponent>().each()) {

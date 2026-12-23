@@ -97,14 +97,14 @@ namespace LE {
 	};
 
 	struct SphereColliderComponent {
-		float Radius = 5.0f;
+		float Radius = 1.0f;
 		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
 		bool IsTrigger = false;
 	};
 
 	struct CapsuleColliderComponent {
-		float Radius = 5.0f;
-		float HalfHeight = 10.0f;
+		float Radius = 1.0f;
+		float HalfHeight = 0.5f;
 		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
 		bool IsTrigger = false;
 	};

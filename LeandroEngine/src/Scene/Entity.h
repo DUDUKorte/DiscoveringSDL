@@ -38,6 +38,7 @@ namespace LE {
 		}
 
 		std::string& GetName() { return GetComponent<NameComponent>().Name; }
+		LE::Scene* GetScene() { return m_Scene; }
 		operator bool() const { return m_EntityHandle != entt::null && m_Scene != nullptr; }
 		operator entt::entity() const { return m_EntityHandle; }
 		operator uint32_t() const { return static_cast<uint32_t>(m_EntityHandle); }
