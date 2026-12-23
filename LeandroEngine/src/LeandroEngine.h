@@ -7,7 +7,6 @@
 
 #include "Renderer/Camera.h"
 #include "Renderer/Renderer3D.h"
-#include "Renderer/DebugRenderer.h"
 
 #include "Assets/AssetManager.h"
 #include "Scripting/ScriptEngine.h"

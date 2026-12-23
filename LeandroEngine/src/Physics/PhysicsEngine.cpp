@@ -22,6 +22,7 @@ namespace LE {
 
 	void PhysicsEngine::Shutdown()
 	{
+		PhysicsWorld::ShutdownDebugRenderer();
 		JPH::UnregisterTypes();
 		delete JPH::Factory::sInstance;
 		JPH::Factory::sInstance = nullptr;

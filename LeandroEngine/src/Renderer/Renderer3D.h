@@ -59,6 +59,11 @@ namespace LE {
 		GPULight lights[MAX_LIGHTS];
 	};
 
+	struct DebugLineVertex {
+		glm::vec3 position;
+		glm::vec3 color;
+	};
+
 	// @Mattsu TODO: Depois de fazer a triangulação das meshes tenta implementar um FastPhong (precisa ser com mesh triangulada)
 	// Talvez seja melhor tentar fazer o fastphong depois de tu refatorar/reescrever o fillpoly, já q ele vai mudar p krl...
 	enum LightAlgorithms { Constant = 0, Gouraud = 1, Phong = 2, FastPhong };
@@ -68,29 +73,26 @@ namespace LE {
 	public:
 		static void Init();
 		static void Shutdown();
-
 		static void UpdateResize();
 
-		static void SubmitLights(const std::vector<GPULight>& lights);
 		// deletar
 		static void DrawMeshGPU(std::shared_ptr<MeshAsset> mesh, glm::mat4 modelMatrix, MaterialComponent material);
-	
-		// DEBUG
-		static void DrawDebugLine(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color);
+		static void DrawPhysicsDebug();
 
 		// Ciclo de desenho 3D dentro de um frame
 		static void BeginScene(Camera* camera, const glm::vec3& clearColor, LE::FrameBuffer* target);
 		static void EndScene();
 		
+		static void SubmitLights(const std::vector<GPULight>& lights);
 		static void UploadMeshToGPU(std::shared_ptr<MeshAsset> mesh, std::vector<GPUVertex> gpuVertices);
 		static void UploadTextureToGPU(std::shared_ptr<TextureAsset> texture, const void* pixels, uint32_t width, uint32_t height);
+		// DEBUG
+		static void UploadDebugLine(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color);
+		
 		static void ReleaseMeshGPU(std::shared_ptr<MeshAsset> mesh);
 	
 	private:
 		static void CreateGPUPipeline();
-		static void CreateDebugPipeline();
-		static void EnsureDebugBufferCapacity(size_t vertexCount);
-		static void FlushDebugLines();
 	
 	public:
 		static Camera* MainCamera;
@@ -105,27 +107,18 @@ namespace LE {
 		static SDL_GPUShader* m_FragmentShaderFill;
 		static SDL_GPUShader* m_FragmentShaderWireframe;
 
+		//debug
+		static SDL_GPUBuffer* m_DebugVertexBuffer;
+		static SDL_GPUTransferBuffer* m_DebugTransferBuffer;
+		static std::vector<DebugLineVertex> s_DebugVertices;
+
 		static SDL_GPUGraphicsPipeline* DefaultPipeline;
 		static SDL_GPUGraphicsPipeline* WireframePipeline;
+		static SDL_GPUGraphicsPipeline* DebugPipeline;
 
 		static GraphicsContext* s_GraphicsContext;
 		static SDL_GPURenderPass* s_RenderPass;
 	
 		static bool DebugDrawEnabled;
-
-	private:
-		struct DebugLineVertex {
-			glm::vec3 Position;
-			glm::vec4 Color;
-		};
-
-		static FrameBuffer* s_CurrentTarget;
-		static SDL_GPUShader* m_DebugVertexShader;
-		static SDL_GPUShader* m_DebugFragmentShader;
-		static SDL_GPUGraphicsPipeline* s_DebugPipeline;
-		static SDL_GPUBuffer* s_DebugVertexBuffer;
-		static SDL_GPUTransferBuffer* s_DebugTransferBuffer;
-		static size_t s_DebugCapacityVertices;
-		static std::vector<DebugLineVertex> s_DebugLines;
 	};
 }

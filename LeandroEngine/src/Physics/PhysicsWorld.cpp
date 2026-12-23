@@ -1,6 +1,7 @@
 #include "PhysicsWorld.h"
 #include "Core/Log.h"
 #include "Renderer/Renderer3D.h"
+#include "Scene/Scene.h"
 
 #include <thread>
 #include <algorithm>
@@ -16,7 +17,7 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/AllowedDOFs.h>
-
+#include <Jolt/Geometry/AABox.h>
 
 #ifdef JPH_DEBUG_RENDERER
 #include <Jolt/Renderer/DebugRendererSimple.h>
@@ -99,7 +100,7 @@ public:
 		);
 		JPH::Vec4 c = inColor.ToVec4();
 		glm::vec4 color(c.GetX(), c.GetY(), c.GetZ(), c.GetW());
-		LE::Renderer3D::DrawDebugLine(from, to, color);
+		LE::Renderer3D::UploadDebugLine(from, to, color);
 	}
 
 	virtual void DrawText3D(
@@ -119,10 +120,30 @@ namespace LE {
 		ObjectVsBroadPhaseLayerFilterImpl ObjectVsBroadPhaseLayerFilter;
 		ObjectLayerPairFilterImpl ObjectLayerPairFilter;
 		JPH::PhysicsSystem PhysicsSystem;
+		std::unordered_map<uint32_t, JPH::BodyID> EntityBodies;
 		float Accumulator = 0.0f;
 	};
 
-	PhysicsWorld::PhysicsWorld() { }
+#ifdef JPH_DEBUG_RENDERER
+	static std::unique_ptr<JoltDebugRenderer> s_JoltDebugRenderer;
+
+	static JoltDebugRenderer* GetJoltDebugRenderer()
+	{
+		if (!s_JoltDebugRenderer) {
+			s_JoltDebugRenderer = std::make_unique<JoltDebugRenderer>();
+		}
+		return s_JoltDebugRenderer.get();
+	}
+
+	static JPH::Color ToJoltColor(bool isTrigger)
+	{
+		return isTrigger
+			? JPH::Color(255, 215, 25, 255)   // Amarelo: Trigger
+			: JPH::Color(40, 240, 90, 255);   // Verde: Collider sólido
+	}
+#endif
+
+	PhysicsWorld::PhysicsWorld() = default;
 
 	PhysicsWorld::~PhysicsWorld() = default;
 
@@ -148,8 +169,6 @@ namespace LE {
 	{
 		if (!m_Impl) { return; }
 
-		LE_CORE_INFO("deltaTime: " + std::to_string(deltaTime));
-
 		constexpr float fixedDt = 1.0f / 60.0f;
 		float clampedDt = std::min(deltaTime, 0.1f);
 
@@ -165,60 +184,6 @@ namespace LE {
 		m_Impl->PhysicsSystem.OptimizeBroadPhase();
 	}
 
-#ifdef JPH_DEBUG_RENDERER
-	static std::unique_ptr<JoltDebugRenderer> s_JoltDebugRenderer;
-
-	static void DrawJoltShape(
-		const JPH::Shape* shape,
-		const glm::vec3& position,
-		const glm::quat& rotation,
-		const glm::vec4& color)
-	{
-		if (!shape || !JPH::DebugRenderer::sInstance) { return; }
-
-		JPH::RVec3 joltPos(position.x, position.y, position.z);
-		JPH::Quat joltRot = JPH::Quat(rotation.x, rotation.y, rotation.z, rotation.w).Normalized();
-		JPH::RMat44 bodyTransform = JPH::RMat44::sRotationTranslation(joltRot, joltPos);
-		JPH::RMat44 comTransform = bodyTransform * JPH::Mat44::sTranslation(shape->GetCenterOfMass());
-
-		JPH::Color joltColor(
-			static_cast<uint8_t>(std::clamp(color.r, 0.0f, 1.0f) * 255.0f),
-			static_cast<uint8_t>(std::clamp(color.g, 0.0f, 1.0f) * 255.0f),
-			static_cast<uint8_t>(std::clamp(color.b, 0.0f, 1.0f) * 255.0f),
-			static_cast<uint8_t>(std::clamp(color.a, 0.0f, 1.0f) * 255.0f)
-		);
-
-		shape->Draw(JPH::DebugRenderer::sInstance, comTransform, JPH::Vec3::sReplicate(1.0f), joltColor, false, true);
-	}
-#endif
-
-	static JPH::ShapeRefC BuildBoxShape(const glm::vec3& scale, const BoxColliderComponent& collider)
-	{
-		glm::vec3 scaledHalf = glm::max(collider.HalfExtends * glm::abs(scale), glm::vec3(0.01f));
-		float minAxis = std::min({ scaledHalf.x, scaledHalf.y, scaledHalf.z });
-		float convexRadius = std::min(0.05f, minAxis * 0.5f);
-
-		JPH::ShapeRefC shape = new JPH::BoxShape(JPH::Vec3(scaledHalf.x, scaledHalf.y, scaledHalf.z), convexRadius);
-		if (glm::length(collider.Offset) > 0.0001f) {
-			glm::vec3 scaledOffset = collider.Offset * scale;
-			shape = new JPH::RotatedTranslatedShape(
-				JPH::Vec3(scaledOffset.x, scaledOffset.y, scaledOffset.z),
-				JPH::Quat::sIdentity(),
-				shape.GetPtr()
-			);
-		}
-		return shape;
-	}
-
-	void PhysicsWorld::InitDebugRenderer()
-	{
-#ifdef JPH_DEBUG_RENDERER
-		if (!s_JoltDebugRenderer) {
-			s_JoltDebugRenderer = std::make_unique<JoltDebugRenderer>();
-		}
-#endif
-	}
-
 	void PhysicsWorld::ShutdownDebugRenderer()
 	{
 #ifdef JPH_DEBUG_RENDERER
@@ -229,7 +194,7 @@ namespace LE {
 	void PhysicsWorld::DrawDebug()
 	{
 #ifdef JPH_DEBUG_RENDERER
-		if (!m_Impl || !JPH::DebugRenderer::sInstance) { return; }
+		if (!m_Impl) { return; }
 
 		JPH::BodyManager::DrawSettings settings;
 		settings.mDrawShape = true;
@@ -237,24 +202,11 @@ namespace LE {
 		settings.mDrawShapeColor = JPH::BodyManager::EShapeColor::MotionTypeColor;
 		settings.mDrawVelocity = true;
 
-		m_Impl->PhysicsSystem.DrawBodies(settings, JPH::DebugRenderer::sInstance);
+		m_Impl->PhysicsSystem.DrawBodies(settings, GetJoltDebugRenderer());
 #endif
 	}
 
-	void PhysicsWorld::DrawBoxColliderDebug(
-		const glm::vec3& position,
-		const glm::quat& rotation,
-		const glm::vec3& scale,
-		const BoxColliderComponent& collider,
-		const glm::vec4& color)
-	{
-#ifdef JPH_DEBUG_RENDERER
-		JPH::ShapeRefC shape = BuildBoxShape(scale, collider);
-		DrawJoltShape(shape.GetPtr(), position, rotation, color);
-#endif
-	}
-
-	uint32_t PhysicsWorld::CreateBoxBody(const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData /*= 0*/)
+	uint32_t PhysicsWorld::CreateBoxBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData /*= 0*/)
 	{
 		// criar p shape inicial
 		glm::vec3 scaledHalf = collider.HalfExtends * glm::abs(scale);
@@ -326,37 +278,62 @@ namespace LE {
 		// finalmente criar o bglh
 		JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
 		JPH::BodyID bodyId = bodyInterface.CreateAndAddBody(settings, activation);
+		m_Impl->EntityBodies.insert({ entityID, bodyId });
+
 		return bodyId.GetIndexAndSequenceNumber();
 	}
 
-	void PhysicsWorld::DestroyBody(uint32_t rawBodyID)
+	void PhysicsWorld::DestroyBody(uint32_t entityID)
 	{
-		if (!m_Impl || rawBodyID == 0xFFFFFFFF) { return; }
+		if (!m_Impl) { return; }
 		
-		JPH::BodyID bodyId(rawBodyID);
+		auto it = m_Impl->EntityBodies.find(entityID);
+		if (it == m_Impl->EntityBodies.end()) { return; }
+
+		
+		JPH::BodyID bodyId = it->second;
 		JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
-		
+		if (!bodyInterface.IsAdded(it->second)) { return; }
+
 		if (bodyInterface.IsAdded(bodyId)) {
 			bodyInterface.RemoveBody(bodyId);
 			bodyInterface.DestroyBody(bodyId);
+			m_Impl->EntityBodies.erase(entityID);
 		}
 	}
 
-	bool PhysicsWorld::IsBodyActive(uint32_t rawBodyID) const
+	bool PhysicsWorld::IsBodyActive(uint32_t entityID) const
 	{
-		if (!m_Impl || rawBodyID == 0xFFFFFFFF) { return false; }
+		if (!m_Impl) { return false; }
+		auto it = m_Impl->EntityBodies.find(entityID);
+		if (it == m_Impl->EntityBodies.end()) { return false; }
 
-		JPH::BodyID bodyId(rawBodyID);
+		JPH::BodyID bodyId = it->second;
 		const JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
+		if (!bodyInterface.IsAdded(it->second)) { return false; }
+
 
 		return bodyInterface.IsActive(bodyId);
 	}
 
-	void PhysicsWorld::GetBodyTransform(uint32_t rawBodyID, glm::vec3& outPosition, glm::quat& outRotation) const
+	bool PhysicsWorld::HasBody(uint32_t entityID) const
 	{
-		if (!m_Impl || rawBodyID == 0xFFFFFFFF) { return; }
-		
-		JPH::BodyID bodyId(rawBodyID);
+		if (!m_Impl) { return false; }
+		auto it = m_Impl->EntityBodies.find(entityID);
+		if (it == m_Impl->EntityBodies.end()) { return false; }
+
+		JPH::BodyID bodyId = it->second;
+		const JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
+		return bodyInterface.IsAdded(bodyId);
+	}
+
+	void PhysicsWorld::GetBodyTransform(uint32_t entityID, glm::vec3& outPosition, glm::quat& outRotation) const
+	{
+		if (!m_Impl) { return; }
+		auto it = m_Impl->EntityBodies.find(entityID);
+		if (it == m_Impl->EntityBodies.end()) { return; }
+
+		JPH::BodyID bodyId = it->second;
 		const JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
 
 		JPH::RVec3 joltPos;
@@ -366,6 +343,25 @@ namespace LE {
 		outPosition = glm::vec3(static_cast<float>(joltPos.GetX()), static_cast<float>(joltPos.GetY()), static_cast<float>(joltPos.GetZ()));
 		outRotation = glm::quat(joltRot.GetW(), joltRot.GetX(), joltRot.GetY(), joltRot.GetZ());
 	}
+
+	void PhysicsWorld::SetBodyTransform(uint32_t entityID, glm::vec3& inPosition, glm::quat& inRotation) const
+	{
+		if (!m_Impl) { return; }
+		auto it = m_Impl->EntityBodies.find(entityID);
+		if (it == m_Impl->EntityBodies.end()) { return; }
+
+		JPH::BodyID bodyId = it->second;
+		JPH::BodyInterface& bodyInterface = m_Impl->PhysicsSystem.GetBodyInterface();
+		if (!bodyInterface.IsAdded(it->second)) { return; }
+
+		JPH::RVec3 joltPos(inPosition.x, inPosition.y, inPosition.z);
+		JPH::Quat joltRot = JPH::Quat(inRotation.x, inRotation.y, inRotation.z, inRotation.w).Normalized();
+		
+		bodyInterface.SetPositionAndRotationWhenChanged(bodyId, joltPos, joltRot, JPH::EActivation::DontActivate);
+		//JPH::ShapeRefC shape = new JPH::RotatedTranslatedShape(joltPos, joltRot, bodyInterface.GetShape(bodyId).GetPtr());
+		//bodyInterface.SetShape(bodyId, shape, false, JPH::EActivation::DontActivate);
+	}
+
 }
 
 

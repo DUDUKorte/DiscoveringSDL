@@ -20,21 +20,15 @@ namespace LE {
 		void Step(float deltaTime);
 		void OptimizeBroadPhase();
 		void DrawDebug();
-		uint32_t CreateBoxBody(const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData = 0);
-		void DestroyBody(uint32_t rawBodyID);
-		bool IsBodyActive(uint32_t rawBodyID) const;
-		void GetBodyTransform(uint32_t rawBodyID, glm::vec3& outPosition, glm::quat& outRotation) const;
+		void DestroyBody(uint32_t entityID);
+		bool IsBodyActive(uint32_t entityID) const;
+		bool HasBody(uint32_t entityID) const;
+		void GetBodyTransform(uint32_t entityID, glm::vec3& outPosition, glm::quat& outRotation) const;
+		void SetBodyTransform(uint32_t entityID, glm::vec3& inPosition, glm::quat& inRotation) const;
+		uint32_t CreateBoxBody(uint32_t entityID, const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale, const RigidBodyComponent& rigidBody, const BoxColliderComponent& collider, uint64_t userData = 0);
 
 		//debug
-		static void InitDebugRenderer();
 		static void ShutdownDebugRenderer();
-		static void DrawBoxColliderDebug(
-			const glm::vec3& position,
-			const glm::quat& rotation,
-			const glm::vec3& scale,
-			const BoxColliderComponent& collider,
-			const glm::vec4& color
-		);
 
 	private:
 		std::unique_ptr<Impl> m_Impl;

@@ -55,9 +55,8 @@ public:
 			m_Camera->OnResize(m_ViewportSize);
 		}
 
-		// Renderer3D:
-		LE::Renderer3D::BeginScene(m_Camera, m_BgColor, m_ViewportFB);
-		
+
+		// Physics, movement, scripts, etc...
 		if (m_GameStarted) {
 			m_ActiveScene->OnUpdateRuntime(deltaTime);
 		}
@@ -65,6 +64,9 @@ public:
 			m_ActiveScene->OnUpdateEditor(deltaTime, m_Camera);
 		}
 
+		// Renderer3D:
+		LE::Renderer3D::BeginScene(m_Camera, m_BgColor, m_ViewportFB);
+		m_ActiveScene->OnRender(m_Camera);
 		LE::Renderer3D::EndScene();
 	}
 
@@ -145,11 +147,6 @@ public:
 		m_ControlPanel.OnImGuiRender(m_ActiveScene.get(), m_SelectedEntity, m_Camera, m_GuizmoOperation, m_GuizmoMode, m_BgColor);
 		// Inspector
 		m_InspectorPanel.OnImGuiRender(m_SelectedEntity);
-
-		// Draw debug boxes do physics engine
-		if (!m_GameStarted) {
-			LE::PhysicsEngine::DrawDebugBoxes(m_ActiveScene.get(), m_Camera, LE::Renderer3D::UsePerspective);
-		}
 
 		/// Desenhos in-Game
 		if (m_GameStarted) {
@@ -328,6 +325,7 @@ private:
 
 			std::swap(m_ActiveScene, m_PausedScene);
 			m_GameStarted = false;
+			//m_ActiveScene->OnRuntimeStart(); // aqui ele reinicia os objetos de física na cena do editor pra desenhar os debugs
 			
 			LE::ScriptEngine::ClearEnvironments();
 			LE::ScriptEngine::SetActiveScene(m_ActiveScene.get());

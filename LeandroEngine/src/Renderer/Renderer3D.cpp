@@ -13,7 +13,8 @@
 #include <cstring>
 
 namespace LE {
-	//SDL_GPUTexture* Renderer3D::DepthTexture = nullptr;
+
+	// Renderer 3D!!!
 	std::shared_ptr<TextureAsset> Renderer3D::s_WhiteTexture = nullptr;
 
 	glm::vec3 Renderer3D::AmbientLight = { 0.2f, 0.2f, 0.2f };
@@ -25,24 +26,23 @@ namespace LE {
 	SDL_GPUShader* Renderer3D::m_FragmentShaderFill = nullptr;
 	SDL_GPUShader* Renderer3D::m_FragmentShaderWireframe = nullptr;
 
+	//debug
+	SDL_GPUBuffer* Renderer3D::m_DebugVertexBuffer= nullptr;
+	SDL_GPUTransferBuffer* Renderer3D::m_DebugTransferBuffer= nullptr;
+	std::vector<DebugLineVertex> Renderer3D::s_DebugVertices = {};
+	static constexpr size_t MAX_DEBUG_VERTICES = 65536;
+
 	bool Renderer3D::WireframeMode = false;
 	bool Renderer3D::UsePerspective = true;
 	SDL_GPUGraphicsPipeline* Renderer3D::DefaultPipeline = nullptr;
 	SDL_GPUGraphicsPipeline* Renderer3D::WireframePipeline = nullptr;
+	SDL_GPUGraphicsPipeline* Renderer3D::DebugPipeline = nullptr; // debug
 
 	GraphicsContext* Renderer3D::s_GraphicsContext = nullptr;
 	SDL_GPURenderPass* Renderer3D::s_RenderPass = nullptr;
 
-	// debug
-	bool Renderer3D::DebugDrawEnabled = true;
-	FrameBuffer* Renderer3D::s_CurrentTarget = nullptr;
-	SDL_GPUShader* Renderer3D::m_DebugVertexShader = nullptr;
-	SDL_GPUShader* Renderer3D::m_DebugFragmentShader = nullptr;
-	SDL_GPUGraphicsPipeline* Renderer3D::s_DebugPipeline = nullptr;
-	SDL_GPUBuffer* Renderer3D::s_DebugVertexBuffer = nullptr;
-	SDL_GPUTransferBuffer* Renderer3D::s_DebugTransferBuffer = nullptr;
-	size_t Renderer3D::s_DebugCapacityVertices = 0;
-	std::vector<Renderer3D::DebugLineVertex> Renderer3D::s_DebugLines;
+	// DEBUG
+	bool Renderer3D::DebugDrawEnabled = false;
 
 	const char* vertexShaderSource = R"(
 	#version 450
@@ -235,10 +235,12 @@ namespace LE {
 		s_WhiteTexture = std::make_shared<TextureAsset>();
 		UploadTextureToGPU(s_WhiteTexture, whitePixel, 1, 1);
 
-		// debug
-		m_DebugVertexShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), debugVertexShaderSource, ShaderStage::Vertex, 1);
-		m_DebugFragmentShader = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), debugFragmentShaderSource, ShaderStage::Fragment, 0);
-		CreateDebugPipeline();
+		//debug
+		uint32_t debugByteSize = static_cast<uint32_t>(MAX_DEBUG_VERTICES * sizeof(DebugLineVertex));
+		SDL_GPUBufferCreateInfo dbgBufInfo = { SDL_GPU_BUFFERUSAGE_VERTEX, debugByteSize, 0 };
+		SDL_GPUTransferBufferCreateInfo dbgTransInfo = { SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, debugByteSize, 0 };
+		m_DebugVertexBuffer = SDL_CreateGPUBuffer(s_GraphicsContext->GetDevice(), &dbgBufInfo);
+		m_DebugTransferBuffer = SDL_CreateGPUTransferBuffer(s_GraphicsContext->GetDevice(), &dbgTransInfo);
 	}
 
 
@@ -315,6 +317,37 @@ namespace LE {
 		pipelineInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_LINE;
 		pipelineInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
 		Renderer3D::WireframePipeline = SDL_CreateGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), &pipelineInfo);
+
+		// cria a pipeline de debug
+		SDL_GPUShader* debugVS = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), debugVertexShaderSource, ShaderStage::Vertex, 1);
+		SDL_GPUShader* debugFS = ShaderCompiler::CompileGLSL(s_GraphicsContext->GetDevice(), debugFragmentShaderSource, ShaderStage::Fragment, 0);
+
+		SDL_GPUVertexBufferDescription debugVBDesc = {};
+		debugVBDesc.slot = 0;
+		debugVBDesc.pitch = sizeof(DebugLineVertex);
+		debugVBDesc.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+
+		SDL_GPUVertexAttribute debugAttrs[2] = {};
+		debugAttrs[0] = { 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, static_cast<uint32_t>(offsetof(DebugLineVertex, position)) };
+		debugAttrs[1] = { 1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, static_cast<uint32_t>(offsetof(DebugLineVertex, color)) };
+
+		pipelineInfo.vertex_shader = debugVS;
+		pipelineInfo.fragment_shader = debugFS;
+		pipelineInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_LINELIST;
+		pipelineInfo.vertex_input_state = { &debugVBDesc, 1, debugAttrs, 2 };
+		pipelineInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+		pipelineInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+		pipelineInfo.depth_stencil_state.enable_depth_test = true;
+		pipelineInfo.depth_stencil_state.enable_depth_write = false;
+
+		DebugPipeline = SDL_CreateGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), &pipelineInfo);
+		
+		// libera os shaders compilados
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), debugVS);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), debugFS);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderFill);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderWireframe);
+		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_VertexShader);
 	}
 
 	void Renderer3D::Shutdown()
@@ -322,17 +355,11 @@ namespace LE {
 		//SDL_ReleaseGPUTexture(s_GraphicsContext->GetDevice(), DepthTexture);
 		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), WireframePipeline);
 		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), DefaultPipeline);
-		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), s_DebugPipeline);
-		SDL_ReleaseGPUTransferBuffer(s_GraphicsContext->GetDevice(), s_DebugTransferBuffer);
-		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderFill);
-		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_FragmentShaderWireframe);
-		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_VertexShader);
-		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_DebugVertexShader);
-		SDL_ReleaseGPUShader(s_GraphicsContext->GetDevice(), m_DebugFragmentShader);
-		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), s_DebugVertexBuffer);
-		
-		s_DebugLines.clear();
-		s_DebugCapacityVertices = 0;
+		SDL_ReleaseGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), DebugPipeline);
+		SDL_ReleaseGPUBuffer(s_GraphicsContext->GetDevice(), m_DebugVertexBuffer);
+		SDL_ReleaseGPUTransferBuffer(s_GraphicsContext->GetDevice(), m_DebugTransferBuffer);
+
+		s_DebugVertices.clear();
 	}
 
 	// Faz upload dos vértices da mesh pra GPU
@@ -508,6 +535,20 @@ namespace LE {
 		}
 	}
 
+	void Renderer3D::DrawPhysicsDebug()
+	{
+		if (!DebugDrawEnabled || s_DebugVertices.empty() || !DebugPipeline || !MainCamera) { return; }
+		SDL_BindGPUGraphicsPipeline(s_RenderPass, DebugPipeline);
+
+		glm::mat4 viewProjMatrix = MainCamera->GetViewProjectionMatrix();
+		SDL_PushGPUVertexUniformData(s_GraphicsContext->GetCommandBuffer(), 0, &viewProjMatrix, sizeof(glm::mat4));
+		SDL_GPUBufferBinding binding = { m_DebugVertexBuffer, 0 };
+		SDL_BindGPUVertexBuffers(s_RenderPass, 0, &binding, 1);
+
+		SDL_DrawGPUPrimitives(s_RenderPass, static_cast<uint32_t>(s_DebugVertices.size()), 1, 0, 0);
+		s_DebugVertices.clear();
+	}
+
 	void Renderer3D::BeginScene(Camera* camera, const glm::vec3& clearColor, LE::FrameBuffer* target)
 	{
 		MainCamera = camera;
@@ -529,6 +570,22 @@ namespace LE {
 		depthTarget.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
 		depthTarget.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
 
+		// sobe as linhas do debug
+		if (DebugDrawEnabled && !s_DebugVertices.empty() && m_DebugVertexBuffer && m_DebugTransferBuffer) {
+			Uint32 dataSize = static_cast<Uint32>(s_DebugVertices.size() * sizeof(DebugLineVertex));
+			void* mapped = SDL_MapGPUTransferBuffer(s_GraphicsContext->GetDevice(), m_DebugTransferBuffer, true);
+			if (mapped) {
+				std::memcpy(mapped, s_DebugVertices.data(), dataSize);
+				SDL_UnmapGPUTransferBuffer(s_GraphicsContext->GetDevice(), m_DebugTransferBuffer);
+
+				SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(s_GraphicsContext->GetCommandBuffer());
+				SDL_GPUTransferBufferLocation src = { m_DebugTransferBuffer, 0 };
+				SDL_GPUBufferRegion dst = { m_DebugVertexBuffer, 0, dataSize };
+				SDL_UploadToGPUBuffer(copyPass, &src, &dst, true);
+				SDL_EndGPUCopyPass(copyPass);
+			}
+		}
+
 		// abre o renderPass, vincula o pipelline e aí desenha oq quiser (no caso, as meshes)
 		s_RenderPass = SDL_BeginGPURenderPass(s_GraphicsContext->GetCommandBuffer(), &colorTarget, 1, target->GetDepthAttachment() ? &depthTarget : nullptr);
 		SDL_BindGPUGraphicsPipeline(s_RenderPass, Renderer3D::DefaultPipeline);
@@ -541,8 +598,8 @@ namespace LE {
 			SDL_EndGPURenderPass(s_RenderPass);
 			s_RenderPass = nullptr;
 		}
-		FlushDebugLines();
-		s_CurrentTarget = nullptr;
+		//DebugRender::FlushDebugLines(s_GraphicsContext, MainCamera);
+		//DebugRender::s_Debug.Target = nullptr;
 	}
 
 
@@ -550,174 +607,10 @@ namespace LE {
 
 	}
 
-	// debug
-
-	void Renderer3D::CreateDebugPipeline()
+	void Renderer3D::UploadDebugLine(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color)
 	{
-		if (!m_DebugVertexShader || !m_DebugFragmentShader) { return; }
-
-		SDL_GPUVertexBufferDescription vbDesc = {};
-		vbDesc.slot = 0;
-		vbDesc.pitch = sizeof(DebugLineVertex);
-		vbDesc.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-
-		SDL_GPUVertexAttribute attrs[2] = {};
-		attrs[0].location = 0;
-		attrs[0].buffer_slot = 0;
-		attrs[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-		attrs[0].offset = static_cast<Uint32>(offsetof(DebugLineVertex, Position));
-
-		attrs[1].location = 1;
-		attrs[1].buffer_slot = 0;
-		attrs[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
-		attrs[1].offset = static_cast<Uint32>(offsetof(DebugLineVertex, Color));
-
-		SDL_GPUColorTargetDescription colorTargetDesc = {};
-		colorTargetDesc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-		colorTargetDesc.blend_state.enable_blend = true;
-		colorTargetDesc.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-		colorTargetDesc.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-		colorTargetDesc.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-		colorTargetDesc.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-		colorTargetDesc.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-		colorTargetDesc.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-
-		SDL_GPUGraphicsPipelineCreateInfo pipeInfo = {};
-		pipeInfo.vertex_shader = m_DebugVertexShader;
-		pipeInfo.fragment_shader = m_DebugFragmentShader;
-		pipeInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_LINELIST;
-
-		pipeInfo.vertex_input_state.vertex_buffer_descriptions = &vbDesc;
-		pipeInfo.vertex_input_state.num_vertex_buffers = 1;
-		pipeInfo.vertex_input_state.vertex_attributes = attrs;
-		pipeInfo.vertex_input_state.num_vertex_attributes = 2;
-
-		pipeInfo.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-		pipeInfo.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-
-		pipeInfo.depth_stencil_state.enable_depth_test = true;
-		pipeInfo.depth_stencil_state.enable_depth_write = false;
-		pipeInfo.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-
-		pipeInfo.target_info.color_target_descriptions = &colorTargetDesc;
-		pipeInfo.target_info.num_color_targets = 1;
-		pipeInfo.target_info.has_depth_stencil_target = true;
-		pipeInfo.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-
-		s_DebugPipeline = SDL_CreateGPUGraphicsPipeline(s_GraphicsContext->GetDevice(), &pipeInfo);
-		EnsureDebugBufferCapacity(4096);
-	}
-
-	void Renderer3D::EnsureDebugBufferCapacity(size_t vertexCount)
-	{
-		SDL_GPUDevice* device = s_GraphicsContext->GetDevice();
-		if (vertexCount <= s_DebugCapacityVertices) { return; }
-
-		size_t newCapacity = std::max<size_t>(4096, s_DebugCapacityVertices * 2);
-		while (newCapacity < vertexCount) {
-			newCapacity *= 2;
-		}
-
-		if (s_DebugVertexBuffer) SDL_ReleaseGPUBuffer(device, s_DebugVertexBuffer);
-		if (s_DebugTransferBuffer) SDL_ReleaseGPUTransferBuffer(device, s_DebugTransferBuffer);
-
-		const Uint32 byteSize = static_cast<Uint32>(newCapacity * sizeof(DebugLineVertex));
-
-		SDL_GPUBufferCreateInfo vbInfo = {};
-		vbInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-		vbInfo.size = byteSize;
-		s_DebugVertexBuffer = SDL_CreateGPUBuffer(device, &vbInfo);
-
-		SDL_GPUTransferBufferCreateInfo tbInfo = {};
-		tbInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-		tbInfo.size = byteSize;
-		s_DebugTransferBuffer = SDL_CreateGPUTransferBuffer(device, &tbInfo);
-
-		s_DebugCapacityVertices = newCapacity;
-	}
-
-	void Renderer3D::DrawDebugLine(const glm::vec3& from, const glm::vec3& to, const glm::vec4& color)
-	{
-		if (!DebugDrawEnabled) { return; }
-		s_DebugLines.push_back({ from, color });
-		s_DebugLines.push_back({ to, color });
-	}
-
-	void Renderer3D::FlushDebugLines()
-	{
-		if (!DebugDrawEnabled || !s_GraphicsContext || !MainCamera || !s_CurrentTarget || !s_DebugPipeline || s_DebugLines.empty()) {
-			s_DebugLines.clear();
-			return;
-		}
-
-		SDL_GPUDevice* device = s_GraphicsContext->GetDevice();
-		SDL_GPUCommandBuffer* cmdBuf = s_GraphicsContext->GetCommandBuffer();
-		if (!device || !cmdBuf) {
-			s_DebugLines.clear();
-			return;
-		}
-
-		EnsureDebugBufferCapacity(s_DebugLines.size());
-		if (!s_DebugVertexBuffer || !s_DebugTransferBuffer) {
-			s_DebugLines.clear();
-			return;
-		}
-
-		const Uint32 vertexCount = static_cast<Uint32>(s_DebugLines.size());
-		const Uint32 dataSize = vertexCount * sizeof(DebugLineVertex);
-
-		void* mapped = SDL_MapGPUTransferBuffer(device, s_DebugTransferBuffer, true);
-		if (!mapped) {
-			s_DebugLines.clear();
-			return;
-		}
-		std::memcpy(mapped, s_DebugLines.data(), dataSize);
-		SDL_UnmapGPUTransferBuffer(device, s_DebugTransferBuffer);
-
-		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmdBuf);
-		SDL_GPUTransferBufferLocation src = {};
-		src.transfer_buffer = s_DebugTransferBuffer;
-		src.offset = 0;
-
-		SDL_GPUBufferRegion dst = {};
-		dst.buffer = s_DebugVertexBuffer;
-		dst.offset = 0;
-		dst.size = dataSize;
-
-		SDL_UploadToGPUBuffer(copyPass, &src, &dst, true);
-		SDL_EndGPUCopyPass(copyPass);
-
-		SDL_GPUColorTargetInfo colorTarget = {};
-		colorTarget.texture = s_CurrentTarget->GetColorAttachment(0);
-		colorTarget.load_op = SDL_GPU_LOADOP_LOAD;
-		colorTarget.store_op = SDL_GPU_STOREOP_STORE;
-
-		SDL_GPUDepthStencilTargetInfo depthTarget = {};
-		depthTarget.texture = s_CurrentTarget->GetDepthAttachment();
-		depthTarget.load_op = SDL_GPU_LOADOP_LOAD;
-		depthTarget.store_op = SDL_GPU_STOREOP_STORE;
-		depthTarget.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
-		depthTarget.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-
-		SDL_GPURenderPass* debugPass = SDL_BeginGPURenderPass(
-			cmdBuf,
-			&colorTarget,
-			1,
-			s_CurrentTarget->GetDepthAttachment() ? &depthTarget : nullptr
-		);
-
-		SDL_BindGPUGraphicsPipeline(debugPass, s_DebugPipeline);
-		glm::mat4 viewProj = MainCamera->GetViewProjectionMatrix();
-		SDL_PushGPUVertexUniformData(cmdBuf, 0, &viewProj, sizeof(glm::mat4));
-
-		SDL_GPUBufferBinding binding = {};
-		binding.buffer = s_DebugVertexBuffer;
-		binding.offset = 0;
-		SDL_BindGPUVertexBuffers(debugPass, 0, &binding, 1);
-
-		SDL_DrawGPUPrimitives(debugPass, vertexCount, 1, 0, 0);
-		SDL_EndGPURenderPass(debugPass);
-
-		s_DebugLines.clear();
+		if (!DebugDrawEnabled || s_DebugVertices.size() + 2 > MAX_DEBUG_VERTICES) { return; }
+		s_DebugVertices.push_back({ from, color });
+		s_DebugVertices.push_back({ to, color });
 	}
 }

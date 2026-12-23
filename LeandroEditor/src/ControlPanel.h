@@ -194,7 +194,7 @@ bool ControlPanel::OnImGuiRenderViewportMenuBar(GuizmoOperation& guizmoOp, Guizm
 
 	ImGui::Separator();
 
-	if (ImGui::BeginMenu("Shading")) {
+	if (ImGui::BeginMenu("Rendering")) {
 		if (ImGui::BeginMenu("Light Algorithm")) {
 			const char* algorithms[] = { "Constant", "Gouraud", "Phong", "FastPhong" };
 			for (int i = 0; i < IM_ARRAYSIZE(algorithms); i++) {
@@ -208,6 +208,8 @@ bool ControlPanel::OnImGuiRenderViewportMenuBar(GuizmoOperation& guizmoOp, Guizm
 
 		ImGui::Separator();
 		ImGui::MenuItem("Wireframe Mode", nullptr, &LE::Renderer3D::WireframeMode);
+		ImGui::Separator();
+		ImGui::MenuItem("Draw Collisions", nullptr, &LE::Renderer3D::DebugDrawEnabled);
 
 		// TODO ARRUMAR O MODO ORTOGRÁFICO DEPOIS
 		/*if (ImGui::MenuItem("Perspective", nullptr, &LE::Renderer3D::UsePerspective)) {
