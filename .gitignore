@@ -481,3 +481,8 @@ examples/example_sdl3_sdlrenderer3/example_sdl3_sdlrenderer3
 examples/example_sdl3_vulkan/example_sdl3_vulkan
 
 /LeandroEditor/Assets
+*.vcxproj
+*.filters
+*.vcxproj
+*.vcxproj
+*.vcxproj
