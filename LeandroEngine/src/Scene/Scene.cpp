@@ -182,7 +182,9 @@ namespace LE {
 			}
 
 			// DRAW DEBUGS
-			m_PhysicsWorld->DrawDebug();
+			if (LE::Renderer3D::DebugDrawEnabled) {
+				m_PhysicsWorld->DrawDebug();
+			}
 		}
 	}
 
@@ -214,8 +216,10 @@ namespace LE {
 				transComp.Rotation = glm::degrees(glm::eulerAngles(newRot));
 			}
 
-			// DRAW DEBUGS
-			m_PhysicsWorld->DrawDebug();
+			// DRAW DEBUGS // TODO : COLOCAR & SIMULATE GAME AQUI
+			if (LE::Renderer3D::DebugDrawEnabled) {
+				//m_PhysicsWorld->DrawDebug();
+			}
 		}
 
 		LE::ScriptEngine::FlushPendingDestroys();
